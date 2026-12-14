@@ -6,7 +6,7 @@ Made by me, for a university class on React & API usage.
 
 ## Live Demo
 
-You can view the live application at [f1dash.vercel.app](https://f1dash.vercel.app).
+You can view the live application at [f1.luiscosta.dev](https://f1.luiscosta.dev).
 
 ## Table of Contents
 

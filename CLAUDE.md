@@ -9,7 +9,7 @@ non-obvious context and conventions that aren't easy to discover from the code.
 A single-page F1 dashboard (React 18 + Vite): next-race info with a live
 circuit map, driver/constructor standings, a season race calendar, news,
 videos, and Firebase-backed user auth + favorite drivers. Originally a
-university project; the live site is [f1dash.vercel.app](https://f1dash.vercel.app).
+university project; the live site is [f1.luiscosta.dev](https://f1.luiscosta.dev).
 
 ## Commands
 
