@@ -44,6 +44,7 @@ function Loaded({ data, variant }) {
   const model = useReplayModel(manifest, positions);
   const clock = useClock(manifest);
   const frame = useMemo(() => frameAt(model, clock.time), [model, clock.time]);
+  const [trackMode, setTrackMode] = useState("3d");
   const [focus, setFocus] = useState(() => manifest.result?.[0]?.driver ?? manifest.drivers[0].number);
   const focusRow = frame.rows.find((r) => r.n === focus);
   const teleArrays = useTelemetry(base, manifest, focus);
@@ -61,7 +62,17 @@ function Loaded({ data, variant }) {
   }, [clock]);
 
   const { Component } = VARIANTS[variant];
-  return <Component model={model} clock={clock} frame={frame} focus={focus} setFocus={setFocus} focusRow={focusRow} tele={tele} />;
+  return <Component
+      model={model}
+      clock={clock}
+      frame={frame}
+      focus={focus}
+      setFocus={setFocus}
+      focusRow={focusRow}
+      tele={tele}
+      trackMode={trackMode}
+      setTrackMode={setTrackMode}
+    />;
 }
 
 export default function ReplayPrototype() {

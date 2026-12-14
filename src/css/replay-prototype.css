@@ -152,7 +152,9 @@
 .rp-a__head { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--sp-4); flex-wrap: wrap; margin-bottom: var(--sp-3); }
 .rp-a__status { display: flex; align-items: center; gap: var(--sp-3); }
 .rp-a__top { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: var(--sp-4); }
-.rp-a__map { grid-column: span 8; min-height: clamp(420px, 60vh, 720px); padding: 0; }
+.rp-a__map { grid-column: span 8; min-height: clamp(420px, 60vh, 720px); padding: 0; overflow: hidden; }
+.rp-a__canvas { flex: 1; height: auto; }
+.rp-a__profile { padding: var(--sp-2) var(--sp-4) var(--sp-3); border-top: 1px solid var(--line); }
 .rp-a__tower { grid-column: span 4; padding: var(--sp-4); gap: var(--sp-3); }
 .rp-a__tabs { display: none; }
 .rp-a__detail { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: var(--sp-4); margin-top: var(--sp-4); }
@@ -264,15 +266,22 @@
 .rp-c__bar { align-self: stretch; background: var(--team); }
 .rp-c__code { font-weight: 700; }
 .rp-c__gap { text-align: right; font-size: var(--fs-xs); color: var(--text-dim); }
-.rp-c__stage { grid-area: stage; position: relative; background: var(--bg); }
-.rp-c__canvas { position: absolute; inset: 0; }
+.rp-c__stage {
+  grid-area: stage;
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 380px) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr) auto;
+  gap: 0 var(--sp-4);
+  padding-bottom: var(--sp-4);
+  background: var(--bg);
+}
+.rp-c__canvas { grid-column: 1 / -1; height: 100%; }
+.rp-c__profile { padding-left: var(--sp-4); align-self: end; }
 .rp-c__corner { position: absolute; top: var(--sp-4); left: var(--sp-4); display: flex; align-items: center; gap: var(--sp-3); }
 .rp-c__ticker {
-  position: absolute;
-  left: var(--sp-4);
-  right: var(--sp-4);
-  bottom: var(--sp-4);
-  margin: 0;
+  align-self: end;
+  margin: 0 var(--sp-4) 0 0;
   padding: var(--sp-2) var(--sp-3);
   background: var(--surface-1);
   border: 1px solid var(--line);
@@ -283,7 +292,7 @@
   text-overflow: ellipsis;
 }
 .rp-c__ticker .mono { color: var(--text-faint); margin-right: var(--sp-2); }
-.rp-c__follow { position: absolute; top: var(--sp-4); right: var(--sp-4); }
+.rp-c__follow { position: absolute; top: calc(var(--sp-3) + 38px); right: var(--sp-3); }
 .rp-c__hud { grid-area: hud; padding: var(--sp-5); background: var(--surface-1); border-left: 1px solid var(--line); overflow: hidden; }
 .rp-c__driver { margin: 0; font-size: var(--fs-lg); font-weight: 800; font-style: italic; text-transform: uppercase; border-left: 4px solid var(--team); padding-left: var(--sp-2); }
 .rp-c__hud .rp-tele { grid-template-columns: auto auto; }
@@ -333,4 +342,39 @@
   .rp-c__dock { position: sticky; bottom: var(--switcher-h); z-index: 10; }
   .rp-c__tower { border-right: none; }
   .rp-c__ticker { display: none; }
+  .rp-c__stage { grid-template-columns: minmax(0, 1fr); }
+  .rp-c__profile { padding: 0 var(--sp-3); }
+  .rp-c__corner { top: var(--sp-3); left: var(--sp-3); }
+  .rp-c__stage .rp-track__tools { top: auto; bottom: var(--sp-3); right: auto; left: var(--sp-3); }
+  .rp-c__follow { top: var(--sp-3); }
+  .rp-track__rot { display: none; } /* touch rotates by dragging */
 }
+
+/* ---- Track tools, 3D and elevation profile ------------------ */
+.rp-track--3d canvas { cursor: grab; touch-action: pan-y; }
+.rp-track--3d canvas:active { cursor: grabbing; }
+.rp-track__tools {
+  position: absolute;
+  top: var(--sp-3);
+  right: var(--sp-3);
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+}
+.rp-track__tools .seg { background: var(--surface-1); }
+.rp-track__rot { width: 28px; height: 28px; font-size: var(--fs-md); line-height: 1; }
+.rp-track__tools .btn--sm { height: 28px; }
+.rp-track__scale {
+  position: absolute;
+  right: var(--sp-3);
+  bottom: var(--sp-3);
+  font-size: var(--fs-xs);
+  color: var(--text-faint);
+  pointer-events: none;
+}
+
+.rp-profile { margin: 0; display: flex; flex-direction: column; gap: var(--sp-1); }
+.rp-profile__cap { display: flex; justify-content: space-between; gap: var(--sp-3); font-size: var(--fs-xs); color: var(--text-faint); }
+.rp-profile__cap > span:first-child { font-weight: 700; color: var(--text-dim); }
+.rp-profile__plot { position: relative; height: 64px; }
+.rp-profile__plot canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }

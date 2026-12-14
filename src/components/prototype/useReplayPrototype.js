@@ -4,6 +4,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { decodeContainer, GAP_MAX, GAP_NONE } from "../../replay/format";
+import { trackGeometry } from "./TrackView";
 
 const DATA_ROOT = import.meta.env.REACT_APP_REPLAY_DATA_URL ?? "/replay-data";
 
@@ -139,7 +140,20 @@ export function useReplayModel(manifest, positions) {
       return v / 100;
     };
 
-    return { manifest, meta, info, events, lapTicks, bestLap, carAt, gapAt };
+    /** Car altitude above the elevation base at time t, in stored units (1 Hz, linear). */
+    const carZ = (n, t) => {
+      const di = driverIndex.get(n);
+      if (di == null || !arrays.z) return 0;
+      const f = (t * 1000) / meta.tickMs / meta.gapEvery;
+      const k = Math.max(0, Math.min(meta.gapTicks - 2, Math.floor(f)));
+      const a = Math.min(1, Math.max(0, f - k));
+      const z0 = arrays.z[di * meta.gapTicks + k];
+      const z1 = arrays.z[di * meta.gapTicks + k + 1];
+      return ((z0 + (z1 - z0) * a) * meta.zUnitDm) / meta.quant;
+    };
+    const geo = trackGeometry(manifest);
+
+    return { manifest, meta, info, events, lapTicks, bestLap, carAt, gapAt, carZ, geo };
   }, [manifest, positions]);
 }
 

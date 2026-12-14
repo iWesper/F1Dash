@@ -2,7 +2,8 @@
 // replay page, compared on real baked data. Switch with ?variant=A|B|C.
 
 import { useState } from "react";
-import { FlagChip, Timeline, TrackCanvas, Tyre } from "./ReplayPrototypeParts";
+import { FlagChip, Timeline, Tyre } from "./ReplayPrototypeParts";
+import { ElevationProfile, TrackCanvas } from "./TrackView";
 import { fmtGap, fmtInterval, fmtLap } from "./useReplayPrototype";
 
 function TelemetryReadout({ row, tele, big = false }) {
@@ -75,7 +76,7 @@ function Weather({ w }) {
 /* ------------------------------------------------------------------ */
 /* A — Broadcast: track 8 | tower 4, detail row, timeline docked below */
 /* ------------------------------------------------------------------ */
-export function VariantA({ model, clock, frame, focus, setFocus, focusRow, tele }) {
+export function VariantA({ model, clock, frame, focus, setFocus, focusRow, tele, trackMode, setTrackMode }) {
   const [tab, setTab] = useState("telemetry");
   const s = model.manifest.session;
   return (
@@ -97,7 +98,8 @@ export function VariantA({ model, clock, frame, focus, setFocus, focusRow, tele 
 
       <div className="rp-a__top">
         <section className="panel panel--flush rp-a__map" aria-label="Track">
-          <TrackCanvas model={model} timeRef={clock.timeRef} focus={focus} onFocus={setFocus} />
+          <TrackCanvas model={model} timeRef={clock.timeRef} focus={focus} onFocus={setFocus} mode={trackMode} onModeChange={setTrackMode} className="rp-a__canvas" />
+          <ElevationProfile model={model} timeRef={clock.timeRef} focus={focus} className="rp-a__profile" />
         </section>
         <section className="panel rp-a__tower" aria-labelledby="rp-a-tower">
           <header className="panel__head">
@@ -176,7 +178,7 @@ export function VariantA({ model, clock, frame, focus, setFocus, focusRow, tele 
 /* ------------------------------------------------------------------ */
 /* B — Pit wall: dense timing table first, track in the rail, scoreboard */
 /* ------------------------------------------------------------------ */
-export function VariantB({ model, clock, frame, focus, setFocus, focusRow, tele }) {
+export function VariantB({ model, clock, frame, focus, setFocus, focusRow, tele, trackMode, setTrackMode }) {
   const s = model.manifest.session;
   const [showMap, setShowMap] = useState(false);
   return (
@@ -255,7 +257,7 @@ export function VariantB({ model, clock, frame, focus, setFocus, focusRow, tele 
             {showMap ? "Hide track" : "Show track"}
           </button>
           <section className={`panel panel--flush rp-b__map ${showMap ? "is-open" : ""}`} aria-label="Track">
-            <TrackCanvas model={model} timeRef={clock.timeRef} focus={focus} onFocus={setFocus} labels="focus" />
+            <TrackCanvas model={model} timeRef={clock.timeRef} focus={focus} onFocus={setFocus} labels="focus" mode={trackMode} onModeChange={setTrackMode} />
           </section>
           <section className="panel" aria-labelledby="rp-b-tele">
             <header className="panel__head">
@@ -286,7 +288,7 @@ export function VariantB({ model, clock, frame, focus, setFocus, focusRow, tele 
 /* ------------------------------------------------------------------ */
 /* C — Theatre: the track fills the viewport; data docks at the edges  */
 /* ------------------------------------------------------------------ */
-export function VariantC({ model, clock, frame, focus, setFocus, focusRow, tele }) {
+export function VariantC({ model, clock, frame, focus, setFocus, focusRow, tele, trackMode, setTrackMode }) {
   const [follow, setFollow] = useState(false);
   const latest = frame.raceControl[0];
   return (
@@ -311,7 +313,8 @@ export function VariantC({ model, clock, frame, focus, setFocus, focusRow, tele 
       </ol>
 
       <div className="rp-c__stage">
-        <TrackCanvas model={model} timeRef={clock.timeRef} focus={focus} onFocus={setFocus} follow={follow} className="rp-c__canvas" />
+        <TrackCanvas model={model} timeRef={clock.timeRef} focus={focus} onFocus={setFocus} follow={follow} mode={trackMode} onModeChange={setTrackMode} className="rp-c__canvas" />
+        <ElevationProfile model={model} timeRef={clock.timeRef} focus={focus} className="rp-c__profile" />
         <div className="rp-c__corner">
           <span className="rp-lap mono">
             Lap {frame.lap}/{frame.totalLaps}
@@ -348,6 +351,6 @@ export function VariantC({ model, clock, frame, focus, setFocus, focusRow, tele 
 
 export const VARIANTS = {
   A: { name: "Broadcast", Component: VariantA },
-  B: { name: "Pit wall", Component: VariantB },
-  C: { name: "Theatre", Component: VariantC },
+  B: { name: "Timing", Component: VariantB },
+  C: { name: "Track", Component: VariantC },
 };
