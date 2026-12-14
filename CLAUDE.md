@@ -157,6 +157,11 @@ CC BY-NC-SA 4.0) is far too slow and heavy to call from the browser
   instead); an empty result is a 404; lap 1 `date_start` is often null (it's
   lights out); `drs` is a status code (0/1 off, 8 eligible, 10/12/14
   open). Jolpica's Cloudflare rejects Node's default User-Agent.
+- Elevation: OpenF1's `z` is altitude in decimetres (checked against real
+  relief: Monaco ~42 m, Silverstone ~11 m) with zero dropouts. The bake
+  despikes it, takes the per-point median across all cars for the outline
+  (`track.elevation`), and stores each car's altitude on that surface at
+  1 Hz in 0.2 m steps (`z`, ~30 KB per race).
 - Positions are stored at 0.5 m (OpenF1 isn't more accurate than that) and
   gaps at 1 Hz (`meta.gapEvery` ticks); both streams are delta-coded and
   byte-shuffled before gzip. A race is ~0.6 MB of positions, ~90 KB of

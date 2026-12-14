@@ -28,6 +28,12 @@ video, for any race with positional data.
 
 - Track map (Canvas 2D) with cars in team colours, three-letter codes and
   pit lane state; north-up orientation matching the dashboard circuit map.
+- Elevation for every track: a 3D view (tilted, orbitable, height
+  exaggerated by a stated factor) alongside the flat map, and an elevation
+  profile of the lap with every car on it.
+- Three views of the same replay, chosen by the reader: Track (the map
+  fills the screen), Broadcast (map and timing side by side) and Timing
+  (the timing table first). See Layout.
 - Timing tower: position, gap to leader, interval, tyre compound and age,
   pit stop count, retired state.
 - Lap counter; race control feed; flag state (green, yellow, SC, VSC, red)
@@ -91,7 +97,8 @@ Per session, under `/{season}/{round}[-sprint]/`:
   events (race control, flags, pit stops, retirements), stints, weather,
   position order changes, tick rate and start time.
 - `positions.bin.gz`: for every 250 ms tick and every driver, `x`, `y` as
-  `Int16` (delta-encoded before gzip), plus computed gap to leader.
+  `Int16` (delta-encoded before gzip), plus computed gap to leader and the
+  car's altitude at 1 Hz.
 - `telemetry/{driverNumber}.bin.gz`: speed, RPM, gear, throttle, brake, DRS
   at the native ~3.7 Hz with timestamps.
 
@@ -109,6 +116,11 @@ driver for telemetry.
 - **Interval:** difference to the car ahead in the official order.
 - **Rotation:** best-fit rotation and scale of the location trace against
   the circuit geojson, so replay and dashboard maps match.
+- **Elevation:** OpenF1's `z` is altitude in decimetres, noisy per sample
+  with occasional zero dropouts. Spikes are removed per car, then each
+  outline point takes the median altitude of every car that passed it; cars
+  ride on that surface (or the pit lane's) rather than on their own noisy
+  samples. Sessions without altitude fall back to the flat map.
 
 ### Rendering and playback
 
@@ -118,6 +130,11 @@ driver for telemetry.
   frame, with high-DPI scaling.
 - Car positions interpolated with Catmull-Rom between 4 Hz samples.
 - Follow-driver camera pans smoothly, or snaps under reduced motion.
+- 3D view: orthographic, drawn far to near in chunks with walls down to the
+  ground, so slopes and crossovers (Suzuka) read correctly. Height is
+  exaggerated ×2–8 per track so relief shows at ~6% of the track's size;
+  the factor is always on screen so flat tracks stay honestly flat. Orbit by
+  dragging, or with rotate buttons from the keyboard.
 
 ### Accessibility
 
@@ -142,12 +159,23 @@ driver for telemetry.
 
 ### Layout
 
-- **Desktop:** track canvas 8 cols, timing tower 4 cols; telemetry and race
-  control in a row below; timeline and controls pinned to the viewport
-  bottom.
-- **Mobile:** track on top (~45% viewport height), compact tower below
-  (position, code, gap, tyre), telemetry and race control behind a tab
-  switch, timeline pinned at the bottom with a thumb-sized handle.
+The reader picks what matters to them in the moment: the picture or the
+numbers. All views share one clock, focus and URL; the choice is kept in
+`?view=` and remembered locally.
+
+- **Track:** the map fills the viewport (3D by default), a slim running
+  order on the left, the focused driver's telemetry on the right, the
+  elevation profile and latest race control message over the map, timeline
+  docked below. No page scroll on desktop.
+- **Broadcast:** track canvas 8 cols, timing tower 4 cols; telemetry and race
+  control in a row below; timeline pinned to the viewport bottom.
+- **Timing:** a dense timing table (gap, interval, last lap, tyre, pits)
+  first, track, telemetry and race control in a side rail, timeline in a
+  sticky scoreboard at the top.
+- **Mobile:** two views, because Track and Broadcast collapse to the same
+  stack on a phone. Track: map on top (~50% viewport height), timeline,
+  compact tower below, telemetry and race control behind tabs. Timing: the
+  table with the map behind a "Show track" toggle.
 - Clicking a tower row or a car focuses that driver.
 
 ## Manual setup (outside the codebase)

@@ -197,3 +197,123 @@ export const lonLatToMetres = (coords) => {
   const ky = 110540;
   return coords.map(([lon, lat]) => [(lon - lon0) * kx, (lat - lat0) * ky]);
 };
+
+const medianOf = (values) => {
+  const v = Float64Array.from(values).sort();
+  const m = v.length >> 1;
+  return v.length % 2 ? v[m] : (v[m - 1] + v[m]) / 2;
+};
+
+/**
+ * Drop altitude spikes from one car's time-ordered samples, returning NaN in
+ * their place. OpenF1's `z` drops to 0 for odd samples and jitters by a few
+ * decimetres, while a real slope changes far less between two samples. A
+ * value is a spike when it is further than `maxDev` from the median of its
+ * neighbours, or far outside the series' own range (runs of zeros).
+ */
+export const despike = (values, { window = 4, maxDev = 30, margin = 100 } = {}) => {
+  const n = values.length;
+  const out = new Float64Array(n).fill(NaN);
+  if (!n) return out;
+  const sorted = Float64Array.from(values).sort();
+  const lo = sorted[Math.floor(0.02 * (n - 1))] - margin;
+  const hi = sorted[Math.ceil(0.98 * (n - 1))] + margin;
+  const neighbours = [];
+  for (let i = 0; i < n; i++) {
+    const v = values[i];
+    if (!Number.isFinite(v) || v < lo || v > hi) continue;
+    neighbours.length = 0;
+    for (let j = Math.max(0, i - window); j <= Math.min(n - 1, i + window); j++) {
+      if (j !== i && values[j] >= lo && values[j] <= hi) neighbours.push(values[j]);
+    }
+    if (!neighbours.length || Math.abs(v - medianOf(neighbours)) <= maxDev) out[i] = v;
+  }
+  return out;
+};
+
+/**
+ * Elevation along a closed loop from many noisy samples. Every sample within
+ * `maxDist` of the loop lands in the bin of its arc position; each bin takes
+ * the median of what landed there, empty bins are interpolated around the
+ * loop, and the result is smoothed with a circular moving average.
+ *
+ * `series` is a list of { xs, ys, zs } (time-ordered, so projection can
+ * follow each car). Returns { bins, binLen, at(s) } with `at` interpolating
+ * between bin centres, wrapping around the loop.
+ */
+export const elevationAlong = (loop, series, { binLen = 100, maxDist = 60, smooth = 2 } = {}) => {
+  const count = Math.max(8, Math.round(loop.length / binLen));
+  const len = loop.length / count;
+  const buckets = Array.from({ length: count }, () => []);
+  for (const { xs, ys, zs } of series) {
+    let hint = -1;
+    for (let i = 0; i < xs.length; i++) {
+      const r = project(loop, xs[i], ys[i], hint, { maxDist });
+      if (r.dist > maxDist) {
+        hint = -1;
+        continue;
+      }
+      hint = r.seg;
+      if (Number.isFinite(zs[i])) buckets[Math.min(count - 1, Math.floor(r.s / len))].push(zs[i]);
+    }
+  }
+
+  const raw = buckets.map((b) => (b.length ? medianOf(b) : NaN));
+  const known = raw.map((v, i) => (Number.isFinite(v) ? i : -1)).filter((i) => i >= 0);
+  if (!known.length) return null;
+  // Fill gaps linearly between the nearest known bins on either side.
+  const filled = raw.map((v, i) => {
+    if (Number.isFinite(v)) return v;
+    const next = known.find((k) => k > i) ?? known[0] + count;
+    const prev = [...known].reverse().find((k) => k < i) ?? known.at(-1) - count;
+    const f = (i - prev) / (next - prev);
+    return raw[(prev + count) % count] * (1 - f) + raw[next % count] * f;
+  });
+  const bins = filled.map((_, i) => {
+    let sum = 0;
+    for (let d = -smooth; d <= smooth; d++) sum += filled[(i + d + count) % count];
+    return sum / (2 * smooth + 1);
+  });
+
+  const at = (s) => {
+    const f = ((((s / len - 0.5) % count) + count) % count);
+    const i = Math.floor(f);
+    const a = f - i;
+    return bins[i] * (1 - a) + bins[(i + 1) % count] * a;
+  };
+  return { bins, binLen: len, at };
+};
+
+/**
+ * Smooth an open series with a centred moving average that skips NaN, then
+ * fill any remaining NaN from the nearest finite neighbour.
+ */
+export const smoothSeries = (values, radius = 3) => {
+  const n = values.length;
+  const out = new Float64Array(n).fill(NaN);
+  for (let i = 0; i < n; i++) {
+    let sum = 0;
+    let c = 0;
+    for (let j = Math.max(0, i - radius); j <= Math.min(n - 1, i + radius); j++) {
+      if (Number.isFinite(values[j])) {
+        sum += values[j];
+        c++;
+      }
+    }
+    if (c) out[i] = sum / c;
+  }
+  for (let i = 0; i < n; i++) {
+    if (Number.isFinite(out[i])) continue;
+    for (let d = 1; d < n; d++) {
+      if (Number.isFinite(out[i - d])) {
+        out[i] = out[i - d];
+        break;
+      }
+      if (Number.isFinite(out[i + d])) {
+        out[i] = out[i + d];
+        break;
+      }
+    }
+  }
+  return out;
+};

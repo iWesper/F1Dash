@@ -15,7 +15,17 @@ import {
   toMs,
   typicalLap,
 } from "./derive.js";
-import { fitShape, lonLatToMetres, makeLoop, project, resample, transformPoint } from "./geometry.js";
+import {
+  despike,
+  elevationAlong,
+  fitShape,
+  lonLatToMetres,
+  makeLoop,
+  project,
+  resample,
+  smoothSeries,
+  transformPoint,
+} from "./geometry.js";
 
 export const TICK_MS = 250;
 const TICK_S = TICK_MS / 1000;
@@ -74,6 +84,9 @@ const pickReferenceLap = (lapTable, locationBy) => {
  * line on a straight (overtaking, a wet race) can pass for the pit lane.
  */
 const PIT_OFFSET_DM = 60;
+// Car altitude is stored with the gaps' cadence (1 Hz) in 0.2 m steps: it
+// changes slowly, and finer steps cost ~4x the bytes for no visible gain.
+const Z_UNIT_DM = 2;
 const STOP_RADIUS_DM = 10;
 const STOP_MIN_S = 1.5;
 
@@ -104,7 +117,7 @@ const pickPitLane = (pits, locationBy, loop, t0Ms) => {
     const to = at + stop.lane_duration + 90;
     const window = [];
     series.times.forEach((t, i) => {
-      if (t >= from && t <= to) window.push({ t, x: series.rows[i].x, y: series.rows[i].y });
+      if (t >= from && t <= to) window.push({ t, x: series.rows[i].x, y: series.rows[i].y, z: series.rows[i].z });
     });
 
     let best = null;
@@ -123,7 +136,8 @@ const pickPitLane = (pits, locationBy, loop, t0Ms) => {
     if (best) {
       const a = Math.max(0, best.from - 2);
       const b = Math.min(window.length - 1, best.to + 2);
-      return window.slice(a, b + 1).map((s) => [s.x, s.y]);
+      const run = window.slice(a, b + 1);
+      return { points: run.map((s) => [s.x, s.y]), zs: run.map((s) => s.z) };
     }
   }
   return null;
@@ -211,7 +225,7 @@ export const bakeSession = async (
 
   const outline = reference.points.map(tf);
   const pitRaw = pickPitLane(pits, locationBy, makeLoop(reference.points), t0Ms);
-  const pitLane = pitRaw ? pitRaw.map(tf) : null;
+  const pitLane = pitRaw ? pitRaw.points.map(tf) : null;
 
   // Resample everyone onto the fixed clock in map orientation.
   const tracks = new Map();
@@ -231,8 +245,38 @@ export const bakeSession = async (
     );
   }
 
-  // Progress and gaps.
   const loop = makeLoop(outline);
+
+  // Elevation: OpenF1's z is altitude in decimetres, noisy per sample. The
+  // outline takes the median of every car that passed each point; cars then
+  // ride on that surface (or on the pit lane's), so they don't jitter.
+  const elevation = elevationAlong(
+    loop,
+    [...locationBy.values()].map((series) => {
+      const pts = series.rows.map((r) => tf([r.x, r.y]));
+      return { xs: pts.map((p) => p[0]), ys: pts.map((p) => p[1]), zs: despike(series.rows.map((r) => r.z ?? NaN)) };
+    }),
+  );
+  const pitZ = elevation && pitRaw ? smoothSeries(despike(pitRaw.zs.map((z) => z ?? NaN))) : null;
+  const pitAt = (x, y) => {
+    let best = -1;
+    let bestD = PIT_OFFSET_DM;
+    pitLane.forEach(([px, py], i) => {
+      const d = Math.hypot(px - x, py - y);
+      if (d < bestD) {
+        best = i;
+        bestD = d;
+      }
+    });
+    return best;
+  };
+  const outlineZ = elevation ? outline.map((_, i) => elevation.at(loop.cum[i])) : null;
+  const zBase = outlineZ ? Math.floor(Math.min(...outlineZ, ...(pitZ ?? []))) : 0;
+  if (elevation) {
+    log(`  elevation relief ${((Math.max(...outlineZ) - Math.min(...outlineZ)) / 10).toFixed(1)} m`);
+  }
+
+  // Progress and gaps.
   const progressBy = new Map();
   for (const [n, track] of tracks) {
     const driverLaps = lapTable.get(n) ?? [];
@@ -281,22 +325,34 @@ export const bakeSession = async (
   const ys = new Int16Array(size);
   const present = new Uint8Array(size);
   const gapTicks = Math.ceil(ticks / GAP_EVERY);
+  const zs = elevation ? new Int16Array(order.length * gapTicks) : null;
   const gapArr = new Uint16Array(order.length * gapTicks).fill(GAP_NONE);
   order.forEach((n, di) => {
     const track = tracks.get(n);
     const gap = gaps.get(n);
     let lx = 0;
     let ly = 0;
+    let lz = 0;
+    let hint = -1;
     for (let k = 0; k < ticks; k++) {
       const i = di * ticks + k;
       if (track.present[k]) {
         lx = q(track.x[k]);
         ly = q(track.y[k]);
         present[i] = 1;
+        if (elevation && k % GAP_EVERY === 0) {
+          // On the track (or off it briefly): the surface at that point.
+          // In the pit lane: the lane's own height.
+          const r = project(loop, track.x[k], track.y[k], hint, { maxDist: PIT_OFFSET_DM });
+          hint = r.dist <= PIT_OFFSET_DM ? r.seg : -1;
+          const p = r.dist > PIT_OFFSET_DM && pitZ ? pitAt(track.x[k], track.y[k]) : -1;
+          lz = Math.round(((p >= 0 ? pitZ[p] : elevation.at(r.s)) - zBase) / Z_UNIT_DM);
+        }
       }
       // Absent ticks repeat the last fix so the delta stream stays flat.
       xs[i] = lx;
       ys[i] = ly;
+      if (zs && k % GAP_EVERY === 0) zs[di * gapTicks + k / GAP_EVERY] = lz;
       const g = gap[k];
       if (k % GAP_EVERY === 0 && Number.isFinite(g)) {
         gapArr[di * gapTicks + k / GAP_EVERY] = Math.min(GAP_MAX, Math.round((g * 1000) / GAP_UNIT_MS));
@@ -305,12 +361,13 @@ export const bakeSession = async (
   });
 
   const positionsBytes = encodeContainer(
-    { ticks, tickMs: TICK_MS, drivers: order, quant, gapUnitMs: GAP_UNIT_MS, gapEvery: GAP_EVERY, gapTicks },
+    { ticks, tickMs: TICK_MS, drivers: order, quant, gapUnitMs: GAP_UNIT_MS, gapEvery: GAP_EVERY, gapTicks, zBase: elevation ? zBase : null, zUnitDm: Z_UNIT_DM },
     {
       x: { data: xs, delta: true, shuffle: true },
       y: { data: ys, delta: true, shuffle: true },
       present: { data: present },
       gap: { data: gapArr, delta: true, shuffle: true },
+      ...(zs ? { z: { data: zs, delta: true, shuffle: true } } : {}),
     },
   );
 
@@ -387,6 +444,15 @@ export const bakeSession = async (
       quant,
       outline: quantPts(outline),
       pitLane: pitLane ? quantPts(pitLane) : null,
+      // Altitude in dm above `base` (itself in dm above sea level), one value
+      // per outline / pit lane point. Null when the session has no altitude.
+      elevation: outlineZ
+        ? {
+            base: zBase,
+            outline: outlineZ.map((z) => Math.round(z - zBase)),
+            pitLane: pitZ ? Array.from(pitZ, (z) => Math.round(z - zBase)) : null,
+          }
+        : null,
       lengthM: Math.round(loop.length / 10),
       northUp: Boolean(fit),
       rotationDeg: round3((transform.theta * 180) / Math.PI),
