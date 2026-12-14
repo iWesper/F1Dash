@@ -1,5 +1,5 @@
 import { fmtGap, fmtInterval, fmtLap } from "../../replay/model";
-import { Tyre } from "./ReplayParts";
+import { bestClass, SectorStrip, SectorTime, Tyre } from "./ReplayParts";
 
 /**
  * Which columns each density shows:
@@ -9,8 +9,8 @@ import { Tyre } from "./ReplayParts";
  */
 const COLUMNS = {
   compact: ["gap"],
-  tower: ["gap", "interval", "last", "tyre", "pits"],
-  full: ["gained", "gap", "interval", "last", "tyre", "pits"],
+  tower: ["gap", "interval", "last", "sectors", "tyre", "pits"],
+  full: ["gained", "gap", "interval", "s1", "s2", "s3", "last", "tyre", "pits"],
 };
 
 function Gained({ n }) {
@@ -32,7 +32,6 @@ function Gained({ n }) {
  */
 export function TimingTable({ frame, focus, onFocus, density = "tower", className = "" }) {
   const cols = new Set(COLUMNS[density]);
-  const isFastest = (r) => frame.fastest?.n === r.n && frame.fastest.dur === r.lastLap;
   return (
     <table className={`rp-table rp-table--${density} ${className}`}>
       <caption className="visually-hidden">
@@ -61,9 +60,22 @@ export function TimingTable({ frame, focus, onFocus, density = "tower", classNam
               Int
             </th>
           )}
+          {[1, 2, 3].map(
+            (k) =>
+              cols.has(`s${k}`) && (
+                <th key={k} scope="col" className="label num rp-col-sector">
+                  <abbr title={`Sector ${k}`}>S{k}</abbr>
+                </th>
+              ),
+          )}
           {cols.has("last") && (
             <th scope="col" className="label num rp-col-last">
               Last lap
+            </th>
+          )}
+          {cols.has("sectors") && (
+            <th scope="col" className="label rp-col-sectors">
+              <abbr title="Latest sectors: purple fastest overall, green personal best">Sec</abbr>
             </th>
           )}
           {cols.has("tyre") && (
@@ -99,7 +111,20 @@ export function TimingTable({ frame, focus, onFocus, density = "tower", classNam
               )}
               {cols.has("gap") && <td className="mono num">{fmtGap(r)}</td>}
               {cols.has("interval") && <td className="mono num rp-table__faint rp-col-int">{fmtInterval(r)}</td>}
-              {cols.has("last") && <td className={`mono num rp-col-last ${isFastest(r) ? "rp-purple" : ""}`}>{fmtLap(r.lastLap)}</td>}
+              {[0, 1, 2].map(
+                (i) =>
+                  cols.has(`s${i + 1}`) && (
+                    <td key={i} className="mono num rp-col-sector">
+                      <SectorTime sectors={r.sectors} i={i} />
+                    </td>
+                  ),
+              )}
+              {cols.has("last") && <td className={`mono num rp-col-last ${bestClass(r.lastLapStatus)}`}>{fmtLap(r.lastLap)}</td>}
+              {cols.has("sectors") && (
+                <td className="rp-col-sectors">
+                  <SectorStrip sectors={r.sectors} />
+                </td>
+              )}
               {cols.has("tyre") && (
                 <td>
                   <Tyre compound={r.compound} age={r.tyreAge} />

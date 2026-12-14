@@ -10,7 +10,7 @@ import { SPEEDS } from "../../replay/clock";
 import { createModel, fmtGap, frameAt, raceControlAt, telemetryAt } from "../../replay/model";
 import { FIRST_REPLAY_SEASON } from "../../replay/catalog";
 import { fetchManifest, fetchPositions, fetchTelemetry } from "../../replay/source";
-import { trackGeometry } from "../../replay/track";
+import { sectorBoundaries, trackGeometry } from "../../replay/track";
 import { QueryError, State } from "../State";
 import { FLAG_LABEL, RaceStatus } from "./ReplayParts";
 import { Timeline } from "./Timeline";
@@ -63,7 +63,10 @@ function describe(frame, focusRow, flagLabel) {
 
 function Replay({ manifest, positions, season, round, kind }) {
   const model = useMemo(() => createModel(manifest, positions), [manifest, positions]);
-  const geo = useMemo(() => trackGeometry(manifest), [manifest]);
+  const geo = useMemo(() => {
+    const g = trackGeometry(manifest);
+    return { ...g, sectorEnds: sectorBoundaries(g, manifest.laps, model.carAt) };
+  }, [manifest, model]);
   const [params, setParams] = useSearchParams();
   const isPhone = useMedia(PHONE);
 

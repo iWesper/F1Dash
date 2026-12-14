@@ -26,6 +26,55 @@ export const lastIndexAtOrBefore = (rows, t, key = (r) => r.t) => {
 };
 
 /**
+ * Colour each timed result the way timing screens do, as of the moment it
+ * was set: "purple" beats everyone's best so far, "green" beats the driver's
+ * own best, null is neither. `entries` are { t, n, key, time }; results are
+ * compared only with the same `key` (a sector number, or 0 for laps).
+ * Returns the entries sorted by t with `status` filled in.
+ */
+export function bestTimeline(entries) {
+  const sorted = [...entries].sort((a, b) => a.t - b.t);
+  const overall = new Map();
+  const personal = new Map();
+  for (const e of sorted) {
+    const own = `${e.n}:${e.key}`;
+    const best = overall.get(e.key) ?? Infinity;
+    const pb = personal.get(own) ?? Infinity;
+    e.status = e.time < best ? "purple" : e.time < pb ? "green" : null;
+    overall.set(e.key, Math.min(best, e.time));
+    personal.set(own, Math.min(pb, e.time));
+  }
+  return sorted;
+}
+
+/** Sector results from the manifest's lap rows ([lap, start, duration, pitOut, s1, s2, s3]). */
+export function sectorEntries(lapsByDriver) {
+  const out = [];
+  for (const [n, rows] of Object.entries(lapsByDriver)) {
+    for (const r of rows) {
+      if (r[1] == null) continue;
+      let end = r[1];
+      for (let k = 0; k < 3; k++) {
+        const time = r[4 + k];
+        if (!time) break; // a later sector can't be placed without this one
+        end += time;
+        out.push({ t: end, n: Number(n), lap: r[0], key: k, time });
+      }
+    }
+  }
+  return out;
+}
+
+const groupBy = (rows, key) => {
+  const map = new Map();
+  for (const r of rows) {
+    if (!map.has(r[key])) map.set(r[key], []);
+    map.get(r[key]).push(r);
+  }
+  return map;
+};
+
+/**
  * Build the replay model.
  * @param manifest   session manifest (see scripts/replay/bake-session.js)
  * @param positions  decoded positions container: { meta, arrays }
@@ -71,6 +120,31 @@ export function createModel(manifest, positions) {
   // default focus (the pole sitter, so the page gives nothing away).
   const startPos = new Map();
   for (let i = 0, last = eventIndex(manifest.clock.lightsOut); i <= last; i++) startPos.set(events[i][1], events[i][2]);
+
+  const sectorsBy = groupBy(bestTimeline(sectorEntries(manifest.laps)), "n");
+  const lapEntries = Object.entries(manifest.laps).flatMap(([n, rows]) =>
+    rows.filter((r) => r[1] != null && r[2]).map((r) => ({ t: r[1] + r[2], n: Number(n), lap: r[0], key: 0, time: r[2] })),
+  );
+  const lapsBy = groupBy(bestTimeline(lapEntries), "n");
+
+  /** The latest result in each of the three sectors at t: [s1, s2, s3], each { lap, time, status } or null. */
+  const sectorsAt = (n, t) => {
+    const list = sectorsBy.get(n) ?? [];
+    const out = [null, null, null];
+    for (let i = lastIndexAtOrBefore(list, t), seen = 0; i >= 0 && seen < 3; i--) {
+      if (!out[list[i].key]) {
+        out[list[i].key] = list[i];
+        seen++;
+      }
+    }
+    return out;
+  };
+
+  /** Status of the driver's last completed lap at t ("purple", "green" or null). */
+  const lastLapStatus = (n, t) => {
+    const list = lapsBy.get(n) ?? [];
+    return list[lastIndexAtOrBefore(list, t)]?.status ?? null;
+  };
 
   const sample = (array, di, k) => array[di * meta.ticks + Math.max(0, Math.min(meta.ticks - 1, k))];
 
@@ -143,6 +217,8 @@ export function createModel(manifest, positions) {
     stintsBy,
     pitsBy,
     startPos,
+    sectorsAt,
+    lastLapStatus,
     carAt,
     gapAt,
     carZ,
@@ -191,6 +267,8 @@ export function frameAt(model, t) {
       lap,
       gap: retired || t < manifest.clock.lightsOut ? null : gapAt(n, t),
       lastLap,
+      lastLapStatus: lastLap ? model.lastLapStatus(n, t) : null,
+      sectors: model.sectorsAt(n, t),
       compound: stint?.compound ?? null,
       tyreAge: stint ? (stint.ageAtStart ?? 0) + Math.max(0, atLap - stint.lapStart) : null,
       pits: pitList.filter((p) => p.t <= t).length,

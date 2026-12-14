@@ -174,6 +174,12 @@ CC BY-NC-SA 4.0) is far too slow and heavy to call from the browser
   instead); an empty result is a 404; lap 1 `date_start` is often null (it's
   lights out); `drs` is a status code (0/1 off, 8 eligible, 10/12/14
   open). Jolpica's Cloudflare rejects Node's default User-Agent.
+- Sectors need no bake data beyond the lap rows (S1–S3). `model.js`
+  replays them in time order: purple beats the session's best so far,
+  green the driver's own, so colours never use later laps. A sector from a
+  previous lap is shown dimmed. Map boundaries come from
+  `sectorBoundaries` in `track.js`: the median point where cars were when
+  their sector times stopped.
 - Elevation: OpenF1's `z` is altitude in decimetres (checked against real
   relief: Monaco ~42 m, Silverstone ~11 m) with zero dropouts. Its zero is
   arbitrary per circuit (Yas Marina reads below it), so the UI shows only

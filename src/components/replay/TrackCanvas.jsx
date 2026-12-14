@@ -238,18 +238,24 @@ export function TrackCanvas({
         }
       }
 
-      // Start/finish: a short bar across the track at the first outline point.
-      const [ax, ay] = P(geo.outline, geo.oz, 0);
-      const [bx, by] = P(geo.outline, geo.oz, 1);
-      const len = Math.hypot(bx - ax, by - ay) || 1;
-      const nx = (-(by - ay) / len) * 8 * k;
-      const ny = ((bx - ax) / len) * 8 * k;
-      g.beginPath();
-      g.moveTo(ax - nx, ay - ny);
-      g.lineTo(ax + nx, ay + ny);
-      g.strokeStyle = colours.text;
-      g.lineWidth = 2;
-      g.stroke();
+      // A short bar across the track at outline point i.
+      const bar = (i, colour, width) => {
+        const m = geo.outline.length;
+        const [ax, ay] = P(geo.outline, geo.oz, i);
+        const [bx, by] = P(geo.outline, geo.oz, (i + 1) % m);
+        const len = Math.hypot(bx - ax, by - ay) || 1;
+        const nx = (-(by - ay) / len) * 8 * k;
+        const ny = ((bx - ax) / len) * 8 * k;
+        g.beginPath();
+        g.moveTo(ax - nx, ay - ny);
+        g.lineTo(ax + nx, ay + ny);
+        g.strokeStyle = colours[colour];
+        g.lineWidth = width;
+        g.stroke();
+      };
+      // Sector boundaries, quieter than the start/finish line.
+      for (const i of geo.sectorEnds ?? []) if (i != null) bar(i, "dim", 1);
+      bar(0, "text", 2);
     };
 
     const draw = (t, now) => {

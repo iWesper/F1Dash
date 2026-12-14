@@ -143,6 +143,36 @@ export function fitView(geo, { width, height, yaw = 0, pitch = 0, exaggeration =
   });
 }
 
+/**
+ * Outline indices where sectors 1 and 2 end: the median of where cars were
+ * when their sector times stopped, ignoring samples more than 30 m off the
+ * line (pit lane, off-track). Null for a boundary with too few samples.
+ */
+export function sectorBoundaries(geo, laps, carAt, maxSamples = 400) {
+  const ends = [[], []];
+  for (const [n, rows] of Object.entries(laps)) {
+    for (const r of rows) {
+      const [, start, , , s1, s2] = r;
+      if (start == null || s1 == null) continue;
+      ends[0].push([Number(n), start + s1]);
+      if (s2 != null) ends[1].push([Number(n), start + s1 + s2]);
+    }
+  }
+  return ends.map((list) => {
+    const step = Math.max(1, Math.ceil(list.length / maxSamples));
+    const idx = [];
+    for (let k = 0; k < list.length; k += step) {
+      const p = carAt(list[k][0], list[k][1]);
+      if (!p) continue;
+      const near = nearestVertex(geo, p.x, p.y);
+      if (near.dist * geo.quant <= 300) idx.push(near.i);
+    }
+    if (idx.length < 5) return null;
+    idx.sort((a, b) => a - b);
+    return idx[idx.length >> 1];
+  });
+}
+
 /** Nearest outline vertex to (x, y), searching a window after `hint` first. */
 export function nearestVertex(geo, x, y, hint = -1) {
   const n = geo.outline.length;

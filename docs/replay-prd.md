@@ -61,7 +61,9 @@ video, for any race with positional data.
   so a lap-chart mode for older races can be added later.
 - Qualifying and practice sessions.
 - Team radio (audio is hosted by F1, with unclear rights and no CORS).
-- Head-to-head comparison. (Mini-sectors and overtakes moved to slice 5.)
+- Head-to-head comparison. (Overtakes moved to slice 5.)
+- Mini-sectors: OpenF1 gives each lap's mini-sector colour codes but not
+  where the mini-sectors sit on track, so they can't be drawn on the map.
 - Live (in-session) data.
 
 ## Constraints
@@ -165,8 +167,9 @@ driver for telemetry.
    "not processed yet" state, so those ship here too.
 4. **Entry points:** the `/replay` index with its spoiler toggle, "Replay"
    actions on past races in `Calendar` and `LastRace`, replays in search.
-5. **Data layers (OpenF1 only):** purple/green sectors and mini-sectors,
-   overtakes on the timeline and map, tyre strategy chart, rain bands on
+5. **Data layers (OpenF1 only):** purple/green sectors (done: S1–S3 and
+   last-lap colours in the tables and the focused-driver panel, sector
+   boundaries on the map), overtakes on the timeline and map, tyre strategy chart, rain bands on
    the timeline, DRS zones (up to 2025; the 2026 rules removed DRS) and
    speed traps.
 

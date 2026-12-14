@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { createClock } from "./clock.js";
 import { GAP_MAX, GAP_NONE } from "./format.js";
-import { catmullRom, createModel, fmtClock, fmtGap, frameAt, lastIndexAtOrBefore, raceControlAt, telemetryAt } from "./model.js";
-import { exaggerationFor, fitView, makeView, nearestVertex, project, trackGeometry } from "./track.js";
+import { bestTimeline, catmullRom, createModel, fmtClock, fmtGap, frameAt, lastIndexAtOrBefore, raceControlAt, sectorEntries, telemetryAt } from "./model.js";
+import { exaggerationFor, fitView, makeView, nearestVertex, project, sectorBoundaries, trackGeometry } from "./track.js";
 
 // Two cars on a 4 Hz clock for 20 s; gaps and altitude at 1 Hz.
 const TICKS = 80;
@@ -266,6 +266,57 @@ describe("track geometry and camera", () => {
   });
 });
 
+describe("sector and lap colours", () => {
+  it("marks overall bests purple and personal bests green, as of when they were set", () => {
+    const out = bestTimeline([
+      { t: 1, n: 1, key: 0, time: 30 },
+      { t: 2, n: 2, key: 0, time: 31 },
+      { t: 3, n: 2, key: 0, time: 30.5 }, // own best, not the session's
+      { t: 4, n: 1, key: 0, time: 30.2 }, // slower than own best
+      { t: 5, n: 2, key: 0, time: 29.9 },
+      { t: 6, n: 1, key: 1, time: 40 }, // another sector is compared separately
+    ]);
+    expect(out.map((e) => e.status)).toEqual(["purple", "green", "green", null, "purple", "purple"]);
+  });
+
+  it("places sector results at the end of each sector and stops at a missing one", () => {
+    const entries = sectorEntries({
+      7: [
+        [3, 100, 90, 0, 30, null, 25],
+        [4, 190, 88, 0, 29, 34, 25],
+      ],
+    });
+    expect(entries.map((e) => [e.t, e.lap, e.key])).toEqual([
+      [130, 3, 0],
+      [219, 4, 0],
+      [253, 4, 1],
+      [278, 4, 2],
+    ]);
+  });
+
+  it("gives each row its latest sectors and last-lap status", () => {
+    const manifest = {
+      ...makeSession().manifest,
+      laps: {
+        1: [
+          [1, 1, 6, 0, 2, 2, 2],
+          [2, 7, 5, 0, 1.5, 2, 1.5],
+        ],
+        2: [[1, 1.5, 6.5, 0, 2.5, 2, 2]],
+      },
+    };
+    const model = createModel(manifest, makeSession().positions);
+    const a = frameAt(model, 9).rows.find((r) => r.n === 1);
+    expect(a.sectors.map((x) => [x.lap, x.status])).toEqual([
+      [2, "purple"],
+      [1, "purple"], // still the previous lap's S2: the new one isn't done
+      [1, "purple"],
+    ]);
+    expect(frameAt(model, 12.5).rows.find((r) => r.n === 1).lastLapStatus).toBe("purple");
+    expect(frameAt(model, 8.5).rows.find((r) => r.n === 2).lastLapStatus).toBe("green"); // own best, slower than car 1's
+  });
+});
+
 describe("telemetryAt", () => {
   const arrays = {
     t: new Uint32Array([0, 250, 500]),
@@ -311,5 +362,16 @@ describe("createClock", () => {
     c.toggle();
     expect(calls).toBe(3);
     expect(c.speed).toBe(32);
+  });
+});
+
+describe("sectorBoundaries", () => {
+  it("takes the median outline point where sector times stopped, skipping cars off the line", () => {
+    const geo = trackGeometry({ track: { outline: Array.from({ length: 20 }, (_, i) => [i * 100, 0]), quant: 1 } });
+    const laps = {};
+    for (let n = 1; n <= 7; n++) laps[n] = [[1, 0, 90, 0, 5 + (n % 3), 10, 30]]; // S1 ends at t 5–7, S2 at 15–17
+    laps[8] = [[1, 0, 90, 0, 6, null, null]]; // S2 missing
+    const carAt = (n, t) => (n === 8 ? { x: 600, y: 5000 } : { x: t * 100, y: 0 }); // car 8 is far off the line
+    expect(sectorBoundaries(geo, laps, carAt)).toEqual([6, 16]);
   });
 });

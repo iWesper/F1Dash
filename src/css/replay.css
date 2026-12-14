@@ -109,6 +109,14 @@
 .rp-flag--red { background: var(--red); border-color: var(--red); color: var(--text); }
 .rp-flag--chequered { background: var(--text); border-color: var(--text); color: var(--bg); }
 .rp-purple { color: var(--purple); }
+.rp-green { color: var(--green); }
+.rp-stale { opacity: 0.45; }
+.rp-sectors { display: inline-flex; gap: 2px; vertical-align: middle; }
+.rp-sectors__bar { width: 10px; height: 4px; border-radius: 1px; background: var(--surface-3); }
+.rp-sectors__bar.is-set { background: var(--text-faint); }
+.rp-sectors__bar.is-green { background: var(--green); }
+.rp-sectors__bar.is-purple { background: var(--purple); }
+.rp-sectors__bar.is-stale { opacity: 0.35; }
 .rp-fastest { margin-top: 4px; font-size: var(--fs-sm); color: var(--purple); }
 .rp-fastest .label { color: var(--text-faint); }
 
@@ -166,6 +174,7 @@
 .rp-tele__facts div { display: flex; flex-direction: column; gap: 2px; }
 .rp-tele__facts dd { margin: 0; font-size: var(--fs-sm); font-weight: 600; }
 .rp-tele__note { grid-column: 1 / -1; }
+.rp-tele__facts .rp-tele__sectors { display: flex; gap: var(--sp-3); }
 
 .rp-rc { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
 .rp-rc li { display: grid; grid-template-columns: 4ch minmax(0, 1fr); gap: var(--sp-2); padding: 6px var(--sp-2); background: var(--surface-2); border-radius: var(--r-sm); font-size: var(--fs-sm); }
@@ -282,7 +291,7 @@
   .rp-tm__rail { grid-template-columns: minmax(0, 1fr); }
   .rp-tm__map { height: 42vh; }
   .rp-table--full .rp-col-int, .rp-table--full .rp-col-pits, .rp-table--full .rp-table__name, .rp-table--full .rp-table__team { display: none; }
-  .rp-table--full .rp-col-last { display: none; }
+  .rp-table--full .rp-col-last, .rp-table--full .rp-col-sector { display: none; }
 }
 
 /* The focused-car readout keeps speed and gear together at every width. */

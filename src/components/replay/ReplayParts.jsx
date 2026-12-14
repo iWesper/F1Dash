@@ -62,6 +62,54 @@ function Bar({ label, value, kind }) {
   );
 }
 
+/** Text colour for a timing result: purple for the session's best, green for the driver's own. */
+export const bestClass = (status) => (status === "purple" ? "rp-purple" : status === "green" ? "rp-green" : "");
+
+const STATUS_TEXT = { purple: "fastest overall", green: "personal best" };
+
+/** A sector result is stale once the driver has started a newer lap's sectors. */
+export const isStale = (sectors, s) => Boolean(s) && sectors.some((x) => x && x.lap > s.lap);
+
+const fmtSector = (s) => (s ? s.time.toFixed(3) : "–");
+
+/** Three bars, one per sector, coloured by how the latest run through each went. */
+export function SectorStrip({ sectors }) {
+  return (
+    <span className="rp-sectors">
+      {sectors.map((s, i) => (
+        <span key={i} className={`rp-sectors__bar ${s?.status ? `is-${s.status}` : s ? "is-set" : ""} ${isStale(sectors, s) ? "is-stale" : ""}`} />
+      ))}
+      <span className="visually-hidden">
+        {sectors.map((s, i) => `Sector ${i + 1} ${s ? `${fmtSector(s)}${s.status ? `, ${STATUS_TEXT[s.status]}` : ""}` : "not set"}`).join(". ")}
+      </span>
+    </span>
+  );
+}
+
+/** One sector time, coloured, dimmed when it belongs to the previous lap. */
+export function SectorTime({ sectors, i }) {
+  const s = sectors[i];
+  return (
+    <span className={`${bestClass(s?.status)} ${isStale(sectors, s) ? "rp-stale" : ""}`}>
+      {fmtSector(s)}
+      {s?.status && <span className="visually-hidden">, {STATUS_TEXT[s.status]}</span>}
+    </span>
+  );
+}
+
+function SectorFacts({ row }) {
+  return (
+    <div>
+      <dt className="label">Sectors</dt>
+      <dd className="mono rp-tele__sectors">
+        {[0, 1, 2].map((i) => (
+          <SectorTime key={i} sectors={row.sectors} i={i} />
+        ))}
+      </dd>
+    </div>
+  );
+}
+
 /**
  * Speed, gear, pedals and DRS for the focused car. `tele` is null while the
  * driver's file loads, or when the session was baked without telemetry.
@@ -74,8 +122,9 @@ export function TelemetryReadout({ row, tele, status, big = false }) {
         <dl className="rp-tele__facts">
           <div>
             <dt className="label">Last lap</dt>
-            <dd className="mono">{fmtLap(row.lastLap)}</dd>
+            <dd className={`mono ${bestClass(row.lastLapStatus)}`}>{fmtLap(row.lastLap)}</dd>
           </div>
+          <SectorFacts row={row} />
         </dl>
         <p className="panel__note rp-tele__note">Speed, pedals and gear weren't processed for this session.</p>
       </div>
@@ -107,8 +156,9 @@ export function TelemetryReadout({ row, tele, status, big = false }) {
         </div>
         <div>
           <dt className="label">Last lap</dt>
-          <dd className="mono">{fmtLap(row.lastLap)}</dd>
+          <dd className={`mono ${bestClass(row.lastLapStatus)}`}>{fmtLap(row.lastLap)}</dd>
         </div>
+        <SectorFacts row={row} />
       </dl>
       {status === "error" && <p className="panel__note rp-tele__note">Car data didn't load.</p>}
     </div>
