@@ -17,3 +17,6 @@ yarn-error.log*
 # editor / OS
 .DS_Store
 .vscode
+
+# locally baked replay data for the prototype route
+public/replay-data

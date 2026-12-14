@@ -29,6 +29,8 @@ const Favorites = lazy(() => import("./components/Favorites"));
 const Calendar = lazy(() => import("./components/Calendar"));
 const DriverPage = lazy(() => import("./components/DriverPage"));
 const NotFound = lazy(() => import("./components/NotFound"));
+// PROTOTYPE: dev-only layout comparison for the race replay page.
+const ReplayPrototype = import.meta.env.DEV ? lazy(() => import("./components/prototype/ReplayPrototype")) : null;
 
 // One cache for the whole app: panels that share data (schedule, standings)
 // fetch once, and navigating back to the dashboard doesn't refetch
@@ -161,6 +163,7 @@ const router = createBrowserRouter([
       { path: "/favorites", element: <FavoritesRoute /> },
       { path: "/calendar", element: <Calendar /> },
       { path: "/driver/:driverId", element: <DriverRoute /> },
+      ...(ReplayPrototype ? [{ path: "/prototype/replay/:season/:round/:kind?", element: <ReplayPrototype /> }] : []),
       { path: "*", element: <NotFound /> },
     ],
   },

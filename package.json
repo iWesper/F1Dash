@@ -8,7 +8,8 @@
     "build": "vite build",
     "preview": "vite preview",
     "test": "vitest run",
-    "bake:replays": "node scripts/replay/bake.mjs"
+    "bake:replays": "node scripts/replay/bake.mjs",
+    "prototype:replay": "node scripts/replay/bake.mjs --out public/replay-data --season 2024 --round 12 --kind race --cache node_modules/.cache/openf1 && vite --open /prototype/replay/2024/12"
   },
   "keywords": [],
   "author": "",
