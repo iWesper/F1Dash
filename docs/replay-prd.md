@@ -1,0 +1,169 @@
+# Race replay — PRD
+
+## Problem
+
+F1 Dash shows standings, results and the next race, but there is no way to
+re-live a race that already happened. Lap charts and results tables say who
+won, not how. A replay should show every car moving on track, the timing
+tower changing, flags, pit stops and a driver's telemetry, scrubbable like a
+video, for any race with positional data.
+
+## Success criteria
+
+- Every Grand Prix and Sprint from 2023 onward is replayable at
+  `/replay/:season/:round` (Sprint: `/replay/:season/:round/sprint`).
+- First frame in under 2 s on a warm cache and under 5 s cold on a decent
+  connection.
+- 60 fps at 32× on a mid-range laptop and 30+ fps on a mid-range phone. Data
+  loading never blocks the main thread for more than 50 ms.
+- Encoder and decoder share one format module and round-trip exactly under
+  test.
+- A finished race becomes replayable within about 24 h without manual work.
+- Works with keyboard and screen reader, respects `prefers-reduced-motion`,
+  and is fully supported on mobile.
+
+## Scope
+
+### In (v1)
+
+- Track map (Canvas 2D) with cars in team colours, three-letter codes and
+  pit lane state; north-up orientation matching the dashboard circuit map.
+- Timing tower: position, gap to leader, interval, tyre compound and age,
+  pit stop count, retired state.
+- Lap counter; race control feed; flag state (green, yellow, SC, VSC, red)
+  on the timeline and tower; pit stops with duration; weather strip.
+- Focused-driver panel: speed, gear, throttle, brake, DRS, loaded on demand.
+- Playback: play/pause; 1×, 2×, 4×, 8×, 16×, 32×; timeline with lap ticks,
+  flag bands and pit markers; jump to lap; follow-driver camera; starts at
+  lights out; current time in the URL (`?t=`).
+- Keyboard: space play/pause, ←/→ ±5 s, shift+←/→ ±1 lap, `[`/`]` speed.
+- Red flags: shaded on the timeline, a "Skip to restart" action while one is
+  active. Time stays linear.
+- Spoiler-free replay surfaces (no winners on the index or before playback
+  reaches the end), with a "show results" toggle on the index.
+- Entry points: `/replay` index, "Replay" on past races in `Calendar` and on
+  `LastRace`, replays in the `/` search palette.
+- "Not processed yet" state for finished races that are not baked yet.
+
+### Out (v1)
+
+- Races before 2023 (no positional data). The timeline and tower are built
+  so a lap-chart mode for older races can be added later.
+- Qualifying and practice sessions.
+- Team radio (audio is hosted by F1, with unclear rights and no CORS).
+- Mini-sector colouring, head-to-head comparison, OpenF1 `overtakes`.
+- Live (in-session) data.
+
+## Constraints
+
+- **Data source:** OpenF1 (`api.openf1.org`), historical data free, no key,
+  3 req/s and 30 req/min, licensed CC BY-NC-SA 4.0. The replay page credits
+  OpenF1. Jolpica stays the source for the calendar and results.
+- **Viewers never call OpenF1.** Data is baked once and served as static
+  files.
+- Bundle discipline from `CLAUDE.md`: the replay route is lazy, the decoder
+  runs in a Web Worker, no new dependency that ships large datasets.
+- Design system "Timing screen" (`docs/design-system.md`): tokens only,
+  numbers in `.mono`, no animation on high-frequency interactions.
+- Hosting stays free: Vercel Hobby for the app, GitHub Pages for data.
+
+## Plan
+
+### Architecture
+
+```
+OpenF1 ──(scheduled GitHub Action, once per session)──▶ bake script
+   bake: fetch → resample to 4 Hz → fit north-up rotation against
+         src/extra/f1-circuits.geojson → compute gaps → encode → gzip
+   ──push──▶ f1dash-data repo (GitHub Pages, CORS *)
+                    │
+Browser: /replay route ─▶ Worker: fetch + DecompressionStream + decode
+                    │       ▼
+                    └─ playback clock ─▶ Canvas 2D track + React tower/timeline
+```
+
+### Data format (one shared module, `src/replay/format.js`)
+
+Per session, under `/{season}/{round}[-sprint]/`:
+
+- `manifest.json`: format version, drivers (number, code, team, colour),
+  lap start times, track outline and pit lane polyline (rotated), timeline
+  events (race control, flags, pit stops, retirements), stints, weather,
+  position order changes, tick rate and start time.
+- `positions.bin.gz`: for every 250 ms tick and every driver, `x`, `y` as
+  `Int16` (delta-encoded before gzip), plus computed gap to leader.
+- `telemetry/{driverNumber}.bin.gz`: speed, RPM, gear, throttle, brake, DRS
+  at the native ~3.7 Hz with timestamps.
+
+An `index.json` at the root lists baked sessions so the app can tell
+"not processed yet" from "not available".
+
+Expected size: ~0.6–1 MB compressed per race for positions, ~100 KB per
+driver for telemetry.
+
+### Derived data
+
+- **Order:** official OpenF1 `position`.
+- **Gap to leader:** time since the leader passed the same distance along
+  the track (computed at bake time, continuous, for every race).
+- **Interval:** difference to the car ahead in the official order.
+- **Rotation:** best-fit rotation and scale of the location trace against
+  the circuit geojson, so replay and dashboard maps match.
+
+### Rendering and playback
+
+- Playback clock driven by `requestAnimationFrame`, decoupled from React;
+  React state updates for the tower are throttled to the tick rate.
+- Static track drawn once to an offscreen canvas; only cars redrawn per
+  frame, with high-DPI scaling.
+- Car positions interpolated with Catmull-Rom between 4 Hz samples.
+- Follow-driver camera pans smoothly, or snaps under reduced motion.
+
+### Accessibility
+
+- Timing tower is a semantic `<table>`, not a live region.
+- "Announce" action reads the current race state on demand.
+- Race control messages go to a polite live region only at 1–2×.
+- Timeline is a slider with `aria-valuetext` (e.g. "Lap 34 of 57").
+- Canvas has a label and a text alternative pointing to the tower.
+
+### Delivery slices (one PR each)
+
+1. **Domain:** `f1.luiscosta.dev` as primary on Vercel, 308 redirect from
+   `f1dash.vercel.app`, domain added to Firebase Auth authorized domains,
+   README / `CLAUDE.md` / manifest updated.
+2. **Data pipeline:** format module, bake script, Vitest (scoped to bake and
+   decode), GitHub Action (daily 06:00 UTC + manual dispatch), backfill of
+   2023 onward into `f1dash-data`.
+3. **Replay engine and page:** layout prototype first, then worker decoder,
+   playback clock, canvas, tower, timeline, controls, URL state.
+4. **Detail layers:** telemetry panel, race control feed, weather, entry
+   points, search, spoiler toggle, "not processed yet" state.
+
+### Layout
+
+- **Desktop:** track canvas 8 cols, timing tower 4 cols; telemetry and race
+  control in a row below; timeline and controls pinned to the viewport
+  bottom.
+- **Mobile:** track on top (~45% viewport height), compact tower below
+  (position, code, gap, tyre), telemetry and race control behind a tab
+  switch, timeline pinned at the bottom with a thumb-sized handle.
+- Clicking a tower row or a car focuses that driver.
+
+## Manual setup (outside the codebase)
+
+- Vercel: add `f1.luiscosta.dev` to the project, make it primary, redirect
+  `f1dash.vercel.app` to it.
+- Firebase console: add `f1.luiscosta.dev` to Auth authorized domains.
+- GitHub: create a public `f1dash-data` repo, enable Pages from its default
+  branch, create a fine-grained token with Contents: write on that repo
+  only, store it as `DATA_REPO_TOKEN` in this repo's Actions secrets.
+
+## Open questions
+
+- Exact OpenF1 coverage gaps (sessions with missing location or position
+  data) are discovered during backfill; such sessions are listed as
+  unavailable rather than baked partially.
+- GitHub Pages bandwidth (100 GB/month soft limit) is ample for current
+  traffic; if it ever is not, the data moves to another static host by
+  changing one base URL.
