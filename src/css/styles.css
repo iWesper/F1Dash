@@ -706,12 +706,22 @@
 .race-card__winner { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; }
 .race-card__winner-label { display: inline-flex; align-items: center; gap: 6px; font-size: 0.625rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-faint); }
 .race-card__winner strong { font-weight: 700; text-transform: uppercase; }
+.race-card__replays { display: flex; gap: var(--sp-2); margin-top: var(--sp-3); }
+.race-card__replay-note { margin-top: var(--sp-2); font-size: var(--fs-xs); color: var(--text-faint); }
+
+/* Replay index: race cards with the race and sprint as actions. */
+.replays__seasons { margin-bottom: var(--sp-4); }
+.replays__seasons .seg__btn { display: inline-flex; align-items: center; text-decoration: none; }
+.replay-card__aside { justify-content: space-between; gap: var(--sp-3); }
+.replay-card__actions { display: flex; gap: var(--sp-2); margin-top: auto; }
 .flag { width: 20px; height: auto; border-radius: 2px; margin-right: var(--sp-2); }
 @media (max-width: 680px) {
   .race-card { grid-template-columns: 40px minmax(0, 1fr); padding: var(--sp-4); }
   .race-card__aside { grid-column: 1 / -1; align-items: stretch; text-align: left; }
   .race-card__winner { align-items: flex-start; }
   .race-card__aside .btn { width: 100%; }
+  .race-card__replays, .replay-card__actions { width: 100%; }
+  .race-card__replays .btn, .replay-card__actions .btn { flex: 1; }
   .race-card__sessions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .sess--race { grid-column: 1 / -1; }
 }

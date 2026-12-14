@@ -28,6 +28,7 @@ const Auth = lazy(() => import("./components/auth").then((m) => ({ default: m.Au
 const Favorites = lazy(() => import("./components/Favorites"));
 const Calendar = lazy(() => import("./components/Calendar"));
 const DriverPage = lazy(() => import("./components/DriverPage"));
+const ReplayIndex = lazy(() => import("./components/replay/ReplayIndex"));
 const ReplayPage = lazy(() => import("./components/replay/ReplayPage"));
 const NotFound = lazy(() => import("./components/NotFound"));
 
@@ -162,6 +163,7 @@ const router = createBrowserRouter([
       { path: "/favorites", element: <FavoritesRoute /> },
       { path: "/calendar", element: <Calendar /> },
       { path: "/driver/:driverId", element: <DriverRoute /> },
+      { path: "/replay", element: <ReplayIndex /> },
       { path: "/replay/:season/:round/:kind?", element: <ReplayPage /> },
       { path: "*", element: <NotFound /> },
     ],

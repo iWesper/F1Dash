@@ -56,8 +56,12 @@ export function trackGeometry(manifest) {
     cum,
     length: cum[outline.length],
     quant,
-    /** Altitude range in metres above sea level, or null. */
-    altitudeM: elevation ? [elevation.base / 10, (elevation.base + relief * quant) / 10] : null,
+    /**
+     * Metres from the lowest to the highest point. OpenF1's altitude has an
+     * arbitrary zero per circuit (Yas Marina comes out below it), so only
+     * differences are meaningful; absolute heights are never shown.
+     */
+    reliefM: (relief * quant) / 10,
   };
 }
 

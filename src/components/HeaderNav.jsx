@@ -10,6 +10,7 @@ import { DUR, EASE_OUT } from "../motion";
 const LINKS = [
   ["/", "Dashboard"],
   ["/calendar", "Calendar"],
+  ["/replay", "Replays"],
   ["/favorites", "Favorites"],
 ];
 

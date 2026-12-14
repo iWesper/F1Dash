@@ -68,6 +68,19 @@ function Bar({ label, value, kind }) {
  */
 export function TelemetryReadout({ row, tele, status, big = false }) {
   if (!row) return null;
+  if (status === "none") {
+    return (
+      <div className="rp-tele">
+        <dl className="rp-tele__facts">
+          <div>
+            <dt className="label">Last lap</dt>
+            <dd className="mono">{fmtLap(row.lastLap)}</dd>
+          </div>
+        </dl>
+        <p className="panel__note rp-tele__note">Speed, pedals and gear weren't processed for this session.</p>
+      </div>
+    );
+  }
   const dash = status === "loading" ? "…" : "—";
   return (
     <div className={`rp-tele ${big ? "rp-tele--big" : ""}`}>
@@ -97,7 +110,6 @@ export function TelemetryReadout({ row, tele, status, big = false }) {
           <dd className="mono">{fmtLap(row.lastLap)}</dd>
         </div>
       </dl>
-      {status === "none" && <p className="panel__note rp-tele__note">No car data for this session.</p>}
       {status === "error" && <p className="panel__note rp-tele__note">Car data didn't load.</p>}
     </div>
   );

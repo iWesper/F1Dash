@@ -54,9 +54,9 @@ export const fetchConstructorStandings = async ({ signal }) => {
   };
 };
 
-/** Map of round -> winning Driver for every completed round this season. */
-export const fetchSeasonWinners = async ({ signal }) => {
-  const data = await jolpica(`/current/results/1.json`, {
+/** Map of round -> winning Driver for every completed round of a season. */
+export const fetchWinners = async (season, { signal }) => {
+  const data = await jolpica(`/${season}/results/1.json`, {
     signal,
     params: { limit: 100 },
   });
@@ -66,6 +66,9 @@ export const fetchSeasonWinners = async ({ signal }) => {
   });
   return map;
 };
+
+/** Winners of the current season's rounds. */
+export const fetchSeasonWinners = (opts) => fetchWinners("current", opts);
 
 /** The last `count` winners at a circuit, newest first. */
 export const fetchCircuitWinners = async (circuitId, count, { signal }) => {

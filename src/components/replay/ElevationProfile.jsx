@@ -122,15 +122,12 @@ export function ElevationProfile({ model, geo, replay, focus, className = "" }) 
   }, [model, geo, replay]);
 
   if (!geo.hasElevation) return null;
-  const [low, high] = geo.altitudeM;
-  const relief = Math.round(high - low);
+  const relief = Math.round(geo.reliefM);
   return (
     <figure className={`rp-profile ${className}`}>
       <figcaption className="rp-profile__cap">
         <span>Elevation</span>
-        <span className="mono">
-          {Math.round(low)}–{Math.round(high)} m · {relief} m relief
-        </span>
+        <span className="mono">{relief} m lowest to highest</span>
       </figcaption>
       <div ref={wrapRef} className="rp-profile__plot">
         <canvas

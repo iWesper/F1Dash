@@ -8,6 +8,7 @@ import { useQuery } from "@tanstack/react-query";
 import { NotFoundError } from "../../api/http";
 import { SPEEDS } from "../../replay/clock";
 import { createModel, fmtGap, frameAt, raceControlAt, telemetryAt } from "../../replay/model";
+import { FIRST_REPLAY_SEASON } from "../../replay/catalog";
 import { fetchManifest, fetchPositions, fetchTelemetry } from "../../replay/source";
 import { trackGeometry } from "../../replay/track";
 import { QueryError, State } from "../State";
@@ -17,7 +18,6 @@ import { useClockState, useReplayClock } from "./useReplayClock";
 import { VIEWS } from "./ReplayViews";
 import "../../css/replay.css";
 
-const FIRST_SEASON = 2023; // OpenF1 has car positions from 2023 on
 const PHONE = "(max-width: 760px)";
 
 const store = {
@@ -248,7 +248,7 @@ export default function ReplayPage() {
   const season = Number(seasonParam);
   const round = Number(roundParam);
   const valid = Number.isInteger(season) && Number.isInteger(round) && round > 0 && (kind === "race" || kind === "sprint");
-  const supported = valid && season >= FIRST_SEASON;
+  const supported = valid && season >= FIRST_REPLAY_SEASON;
 
   const manifestQuery = useQuery({
     queryKey: ["replay", season, round, kind],

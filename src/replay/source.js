@@ -3,26 +3,12 @@
 // are fetched and decoded in a worker.
 
 import { getJson, HttpError, NotFoundError } from "../api/http";
-import { INDEX_PATH, sessionDir } from "./format.js";
-
-/**
- * Baked files are served from the public data repo's GitHub Pages site.
- * Override with REACT_APP_REPLAY_DATA_URL; in development the default is
- * `public/replay-data`, which `npm run bake:replays -- --out public/replay-data`
- * fills.
- */
-export const DATA_ROOT = (
-  import.meta.env.REACT_APP_REPLAY_DATA_URL ?? (import.meta.env.DEV ? `${window.location.origin}/replay-data` : "https://iwesper.github.io/f1dash-data")
-).replace(/\/$/, "");
-
-export const sessionBase = (season, round, kind) => `${DATA_ROOT}/${sessionDir({ season, round, kind })}`;
+import { sessionBase } from "./data-root";
 
 const notBaked = (error) => {
   if (error instanceof HttpError && error.status === 404) throw new NotFoundError("This race hasn't been processed for replay.");
   throw error;
 };
-
-export const fetchReplayIndex = ({ signal }) => getJson(`${DATA_ROOT}/${INDEX_PATH}`, { signal });
 
 export const fetchManifest = ({ signal, queryKey: [, season, round, kind] }) =>
   getJson(`${sessionBase(season, round, kind)}/manifest.json`, { signal }).catch(notBaked);

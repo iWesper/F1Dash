@@ -27,7 +27,8 @@ You can view the live application at [f1.luiscosta.dev](https://f1.luiscosta.dev
 - Live, restyled circuit map that flies in and draws the racing line.
 - Dashboard that follows the race week: build-up, race weekend, result, off-season.
 - Timing-tower standings with places gained or lost, plus a title-fight chart.
-- Search for any driver or race with `/`, and a your-time / track-time switch.
+- Search for any driver, race or replay with `/`, and a your-time / track-time switch.
+- Race replays of every Grand Prix and sprint since 2023: every car on a 2D or 3D track with real elevation, a timing table, the focused car's telemetry and race control. Spoiler-free until you press play.
 
 ## Technologies Used
 
@@ -46,6 +47,7 @@ You can view the live application at [f1.luiscosta.dev](https://f1.luiscosta.dev
 - **Wikipedia API:** Driver photos on profile and favorites pages.
 - **Circuit layouts:** [bacinger/f1-circuits](https://github.com/bacinger/f1-circuits) (GeoJSON).
 - **Map tiles:** [OpenFreeMap](https://openfreemap.org), OpenStreetMap data.
+- **OpenF1:** Car positions, laps, tyres, race control and telemetry for the replays ([CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/)), baked once a day into static files rather than called from the browser.
 
 ## Installation
 

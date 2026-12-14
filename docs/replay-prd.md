@@ -53,11 +53,15 @@ video, for any race with positional data.
 
 ### Out (v1)
 
+- Corner numbers, yellow-flag sector highlighting and a pit-rejoin marker:
+  they need corner positions, marshal sectors and pit-loss times, which
+  OpenF1 doesn't publish. The only source is an unofficial API with unclear
+  terms, so the replay uses OpenF1 alone.
 - Races before 2023 (no positional data). The timeline and tower are built
   so a lap-chart mode for older races can be added later.
 - Qualifying and practice sessions.
 - Team radio (audio is hosted by F1, with unclear rights and no CORS).
-- Mini-sector colouring, head-to-head comparison, OpenF1 `overtakes`.
+- Head-to-head comparison. (Mini-sectors and overtakes moved to slice 5.)
 - Live (in-session) data.
 
 ## Constraints
@@ -161,6 +165,10 @@ driver for telemetry.
    "not processed yet" state, so those ship here too.
 4. **Entry points:** the `/replay` index with its spoiler toggle, "Replay"
    actions on past races in `Calendar` and `LastRace`, replays in search.
+5. **Data layers (OpenF1 only):** purple/green sectors and mini-sectors,
+   overtakes on the timeline and map, tyre strategy chart, rain bands on
+   the timeline, DRS zones (up to 2025; the 2026 rules removed DRS) and
+   speed traps.
 
 ### Layout
 

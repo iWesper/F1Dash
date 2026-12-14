@@ -84,7 +84,7 @@ This is the single most common source of mistakes here.
 - `App.jsx` — router + providers. **All pages are lazy-loaded** with
   `React.lazy` + `<Suspense>` for code-splitting; add new routes the same way.
   Routes: `/`, `/login`, `/favorites`, `/calendar`, `/driver/:driverId`,
-  `/replay/:season/:round/:kind?`, and a `*` 404.
+  `/replay` (index), `/replay/:season/:round/:kind?`, and a `*` 404.
 - `src/components/` — pages and panels. `Dashboard.jsx` picks a layout from
   the race-week phase (`racePhase` in `utils/race.js`: buildup, weekend,
   result, offseason; preview any with `?phase=`). The grid is two mirrored
@@ -162,13 +162,22 @@ CC BY-NC-SA 4.0) is far too slow and heavy to call from the browser
   React state. URL state: `?view=`, `?t=` (seconds from lights out),
   `?driver=`. Locally, bake into `public/replay-data` (gitignored) and the
   dev server serves it; `REACT_APP_REPLAY_DATA_URL` overrides the source.
+- Entry points (Calendar, LastRace, search, the `/replay` index) find
+  replays through `useReplayIndex` in `src/replay/catalog.js`, which reads
+  `v1/index.json` and hides links quietly when it can't load. It imports
+  from `data-root.js`, not `source.js`, so the search palette in the initial
+  bundle doesn't pull in the decoding worker. Replay surfaces are
+  spoiler-free: the index holds no results, and the `/replay` page shows
+  winners only behind "Show results".
 - OpenF1 quirks: positions are decimetres in an arbitrary local frame; the
   pit `date` is ~30 s before pit entry (the lane is found geometrically
   instead); an empty result is a 404; lap 1 `date_start` is often null (it's
   lights out); `drs` is a status code (0/1 off, 8 eligible, 10/12/14
   open). Jolpica's Cloudflare rejects Node's default User-Agent.
 - Elevation: OpenF1's `z` is altitude in decimetres (checked against real
-  relief: Monaco ~42 m, Silverstone ~11 m) with zero dropouts. The bake
+  relief: Monaco ~42 m, Silverstone ~11 m) with zero dropouts. Its zero is
+  arbitrary per circuit (Yas Marina reads below it), so the UI shows only
+  relief, never absolute height. The bake
   despikes it, takes the per-point median across all cars for the outline
   (`track.elevation`), and stores each car's altitude on that surface at
   1 Hz in 0.2 m steps (`z`, ~30 KB per race).

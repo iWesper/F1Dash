@@ -1,8 +1,11 @@
 import { Link } from "react-router";
+import { FaPlay } from "react-icons/fa6";
 import { useQuery } from "@tanstack/react-query";
 import { fetchLastRace } from "../api/f1";
 import { teamColour } from "../data/teams";
 import { QueryError, Skeleton } from "./State";
+import { replayPath, useReplayIndex } from "../replay/catalog";
+import { raceStart } from "../utils/race";
 
 const Name = ({ result }) => (
   <Link className="driver-link" to={`/driver/${result.Driver.driverId}`} viewTransition>
@@ -19,6 +22,14 @@ export default function LastRace({ lead = false }) {
     queryKey: ["lastRace"],
     queryFn: fetchLastRace,
   });
+  const replays = useReplayIndex();
+  const replay = data ? replays.find(data.race.season, data.race.round).race : undefined;
+  // Finished in the last two days but not processed yet.
+  const replaySoon =
+    data &&
+    replays.isSuccess &&
+    !replay &&
+    raceStart(data.race) > new Date(Date.now() - 48 * 3600000);
 
   return (
     <section className={`panel ${lead ? "panel--lead" : ""}`} aria-labelledby="lastrace-title">
@@ -33,6 +44,17 @@ export default function LastRace({ lead = false }) {
             </p>
           )}
         </div>
+        {replay && (
+          <Link
+            className="btn btn--sm"
+            to={replayPath(replay)}
+            viewTransition
+            aria-label={`Replay the ${data.race.raceName}`}
+          >
+            <FaPlay aria-hidden="true" /> Replay
+          </Link>
+        )}
+        {replaySoon && <span className="panel__note">Replay within a day</span>}
       </header>
 
       {isPending ? (

@@ -1,8 +1,9 @@
 import { useRef, useState } from "react";
+import { Link } from "react-router";
 import { AnimatePresence } from "motion/react";
 import * as m from "motion/react-m";
 import { useQuery } from "@tanstack/react-query";
-import { FaRegCalendarPlus, FaArrowDown, FaChevronDown, FaTrophy } from "react-icons/fa6";
+import { FaRegCalendarPlus, FaArrowDown, FaChevronDown, FaPlay, FaTrophy } from "react-icons/fa6";
 import { fetchSchedule, fetchSeasonWinners } from "../api/f1";
 import { Flag, countryToCode } from "../utils/flags";
 import { getSessions, raceStart, relativeTime, shortName } from "../utils/race";
@@ -10,6 +11,7 @@ import { DUR, EASE_OUT } from "../motion";
 import { TimeToggle, useRaceTime } from "./Prefs";
 import { useDocumentTitle } from "../hooks/useNow";
 import { QueryError, Skeleton, State } from "./State";
+import { replayPath, useReplayIndex } from "../replay/catalog";
 
 // ---- .ics export ------------------------------------------------------------
 
@@ -54,7 +56,17 @@ const downloadIcs = (race) => {
 
 // ---- Race card --------------------------------------------------------------
 
-function RaceCard({ race, winner, winnersLoading, isNext, isPast, cardRef, now }) {
+function RaceCard({
+  race,
+  winner,
+  winnersLoading,
+  replay,
+  replayPending,
+  isNext,
+  isPast,
+  cardRef,
+  now,
+}) {
   const start = raceStart(race);
   const { Location } = race.Circuit;
   const t = useRaceTime(race.Circuit.circuitId);
@@ -116,7 +128,33 @@ function RaceCard({ race, winner, winnersLoading, isNext, isPast, cardRef, now }
           ) : (
             <span className="text-faint">Result pending</span>
           )
-        ) : (
+        ) : null}
+        {isPast && (replay?.race || replay?.sprint) && (
+          <div className="race-card__replays">
+            {replay.sprint && (
+              <Link
+                className="btn btn--sm"
+                to={replayPath(replay.sprint)}
+                viewTransition
+                aria-label={`Replay the ${race.raceName} sprint`}
+              >
+                Sprint
+              </Link>
+            )}
+            {replay.race && (
+              <Link
+                className="btn btn--sm"
+                to={replayPath(replay.race)}
+                viewTransition
+                aria-label={`Replay the ${race.raceName}`}
+              >
+                <FaPlay aria-hidden="true" /> Replay
+              </Link>
+            )}
+          </div>
+        )}
+        {replayPending && <span className="race-card__replay-note">Replay within a day</span>}
+        {!isPast && (
           <button
             type="button"
             className="btn"
@@ -136,6 +174,7 @@ function RaceCard({ race, winner, winnersLoading, isNext, isPast, cardRef, now }
 function Calendar() {
   const schedule = useQuery({ queryKey: ["schedule"], queryFn: fetchSchedule });
   const winners = useQuery({ queryKey: ["seasonWinners"], queryFn: fetchSeasonWinners });
+  const replays = useReplayIndex();
   const [showPast, setShowPast] = useState(false);
   const nextRef = useRef(null);
   const { mode } = useRaceTime("silverstone"); // any circuit with a known zone
@@ -149,6 +188,17 @@ function Calendar() {
   const isPast = (r) =>
     Boolean(winners.data?.[r.round]) || raceStart(r) < new Date(now.getTime() - 3 * 3600000);
   const past = races.filter(isPast);
+  // Finished in the last two days but not processed yet: say when to come back.
+  const replayPending = (r) => {
+    const { race, sprint } = replays.find(r.season, r.round);
+    return (
+      replays.isSuccess &&
+      !race &&
+      !sprint &&
+      isPast(r) &&
+      raceStart(r) > new Date(now.getTime() - 48 * 3600000)
+    );
+  };
   const upcoming = races.filter((r) => !isPast(r));
   const next = upcoming[0];
 
@@ -169,6 +219,8 @@ function Calendar() {
       now={now}
       winner={winners.data?.[race.round]}
       winnersLoading={winners.isPending}
+      replay={replays.find(race.season, race.round)}
+      replayPending={replayPending(race)}
       isNext={race.round === next?.round}
       isPast={isPast(race)}
       cardRef={race.round === next?.round ? nextRef : undefined}

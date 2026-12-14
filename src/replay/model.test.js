@@ -213,7 +213,7 @@ describe("track geometry and camera", () => {
   it("measures the loop, its relief and altitude range", () => {
     expect(geo.length).toBe(300);
     expect(geo.relief).toBe(20); // 100 dm / quant 5
-    expect(geo.altitudeM).toEqual([100, 110]);
+    expect(geo.reliefM).toBe(10);
     expect(geo.hasElevation).toBe(true);
   });
 
