@@ -83,8 +83,8 @@ This is the single most common source of mistakes here.
 
 - `App.jsx` — router + providers. **All pages are lazy-loaded** with
   `React.lazy` + `<Suspense>` for code-splitting; add new routes the same way.
-  Routes: `/`, `/login`, `/favorites`, `/calendar`, `/driver/:driverId`, and
-  a `*` 404.
+  Routes: `/`, `/login`, `/favorites`, `/calendar`, `/driver/:driverId`,
+  `/replay/:season/:round/:kind?`, and a `*` 404.
 - `src/components/` — pages and panels. `Dashboard.jsx` picks a layout from
   the race-week phase (`racePhase` in `utils/race.js`: buildup, weekend,
   result, offseason; preview any with `?phase=`). The grid is two mirrored
@@ -152,6 +152,16 @@ CC BY-NC-SA 4.0) is far too slow and heavy to call from the browser
 - `src/replay/format.js` — the binary container, **shared by the bake and the
   browser decoder**. Change the layout only here, and bump `FORMAT_VERSION`
   (files live under `v{version}/`, so old and new can coexist).
+- The page: `src/replay/` holds the pure parts (`model.js` derives the tower,
+  flags and gaps at any time; `track.js` is the 2D/3D camera; `clock.js` the
+  playback clock; `source.js` loads files, decoding binaries in
+  `decode.worker.js`). `src/components/replay/` holds the React side. One
+  `requestAnimationFrame` loop (`useReplayClock`) advances the clock and
+  calls the canvases, which redraw only when `clock.version` changes; React
+  re-renders at most 10 times a second. Don't move per-frame work into
+  React state. URL state: `?view=`, `?t=` (seconds from lights out),
+  `?driver=`. Locally, bake into `public/replay-data` (gitignored) and the
+  dev server serves it; `REACT_APP_REPLAY_DATA_URL` overrides the source.
 - OpenF1 quirks: positions are decimetres in an arbitrary local frame; the
   pit `date` is ~30 s before pit entry (the lane is found geometrically
   instead); an empty result is a 404; lap 1 `date_start` is often null (it's

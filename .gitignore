@@ -17,3 +17,6 @@ yarn-error.log*
 # editor / OS
 .DS_Store
 .vscode
+
+# Locally baked replay files (npm run bake:replays -- --out public/replay-data)
+public/replay-data

@@ -30,6 +30,14 @@
   --yellow: #f2c417; /* caution */
   --rain: #3d8bd9;
 
+  /* Tyre compounds in the colours every broadcast uses. Soft reuses --red:
+     the documented exception to "nothing else is red". */
+  --tyre-soft: var(--red);
+  --tyre-medium: var(--yellow);
+  --tyre-hard: var(--text);
+  --tyre-inter: var(--green);
+  --tyre-wet: var(--rain);
+
   /* Type: Titillium Web for UI, IBM Plex Mono for every number. */
   --font-ui: "Titillium Web", "Segoe UI", system-ui, sans-serif;
   --font-mono: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;

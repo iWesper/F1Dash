@@ -1,0 +1,435 @@
+import { useEffect, useMemo, useRef } from "react";
+import { FaArrowRotateLeft, FaArrowRotateRight } from "react-icons/fa6";
+import { fitView, makeView, PITCH_3D, PITCH_RANGE, project } from "../../replay/track";
+
+const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+const easeOut = (t) => 1 - (1 - t) ** 3;
+
+const CHUNK = 6; // outline segments drawn as one depth-sorted piece in 3D
+const TOOLS_GAP = 8; // px between the overlaid controls and the track
+const FOLLOW_ZOOM = 3.2;
+const FOLLOW_MS = 400;
+
+/** Split a polyline into overlapping index runs for depth sorting. */
+const chunkIndices = (n, closed) => {
+  const out = [];
+  const segs = closed ? n : n - 1;
+  for (let s = 0; s < segs; s += CHUNK) {
+    const idx = [];
+    const last = closed ? s + CHUNK : Math.min(s + CHUNK, n - 1);
+    for (let i = s; i <= last; i++) idx.push(i % n);
+    // The fill reaches one point into each neighbour to hide the joints.
+    const before = closed || s > 0 ? (idx[0] - 1 + n) % n : null;
+    const after = closed || idx.at(-1) < n - 1 ? (idx.at(-1) + 1) % n : null;
+    out.push({ idx, ext: [before, ...idx, after].filter((i) => i != null) });
+  }
+  return out;
+};
+
+/**
+ * The replay's track map on a canvas. "2d" is the north-up map; "3d" tilts
+ * it, raises every point by its exaggerated altitude and hangs walls to the
+ * ground, drawn far to near so slopes and crossovers read. Drag to orbit in
+ * 3D; click a car to focus it. Cars are drawn from the shared clock every
+ * frame something changed; React never re-renders at frame rate.
+ */
+export function TrackCanvas({
+  model,
+  geo,
+  replay,
+  focus,
+  onFocus,
+  labels = "all",
+  follow = false,
+  onFollowChange,
+  focusCode,
+  mode = "2d",
+  onModeChange,
+  className = "",
+}) {
+  const wrapRef = useRef(null);
+  const canvasRef = useRef(null);
+  const live = useRef({ focus, follow });
+  live.current.focus = focus;
+  const cam = useRef({ yaw: 0, pitch: PITCH_3D, version: 0 });
+  const is3d = mode === "3d" && geo.hasElevation;
+  const chunks = useMemo(
+    () => [
+      ...chunkIndices(geo.outline.length, true).map((c) => ({ ...c, kind: "track" })),
+      ...(geo.pitLane.length > 1 ? chunkIndices(geo.pitLane.length, false).map((c) => ({ ...c, kind: "pit" })) : []),
+    ],
+    [geo],
+  );
+
+  // Follow transitions are timed in the draw loop; record when they start.
+  useEffect(() => {
+    live.current.follow = follow;
+    live.current.followSince = performance.now();
+  }, [follow]);
+
+  useEffect(() => {
+    const wrap = wrapRef.current;
+    const canvas = canvasRef.current;
+    const ctx = canvas.getContext("2d");
+    const { manifest, carAt, carZ } = model;
+    const style = getComputedStyle(wrap); // one style read for every colour
+    const colours = Object.fromEntries(
+      Object.entries({
+        track: "--surface-3",
+        edge: "--line-strong",
+        pit: "--line",
+        wall: "--surface-2",
+        ground: "--line",
+        text: "--text",
+        dim: "--text-dim",
+        bg: "--surface-1",
+        font: "--font-mono",
+      }).map(([k, v]) => [k, style.getPropertyValue(v).trim()]),
+    );
+    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+
+    let size = { dpr: 1, width: 0, height: 0 };
+    let overview = null;
+    let overviewKey = "";
+    let staticLayer = null;
+    let staticKey = "";
+    let drawnKey = "";
+
+    const resize = () => {
+      // Past 2× the extra pixels cost phones frame time without visible gain.
+      const dpr = Math.min(2, window.devicePixelRatio || 1);
+      const { width, height } = wrap.getBoundingClientRect();
+      canvas.width = Math.round(width * dpr);
+      canvas.height = Math.round(height * dpr);
+      size = { dpr, width, height, ...reserve() };
+      drawnKey = "";
+    };
+
+    // Keep the track clear of the overlaid controls, wherever the layout puts them.
+    const reserve = () => {
+      const tools = wrap.querySelector(".rp-track__tools");
+      if (!tools?.offsetHeight) return { top: 0, bottom: 0 };
+      const w = wrap.getBoundingClientRect();
+      const r = tools.getBoundingClientRect();
+      return r.top - w.top < w.height / 2 ? { top: r.bottom - w.top + TOOLS_GAP, bottom: 0 } : { top: 0, bottom: w.bottom - r.top + TOOLS_GAP };
+    };
+
+    const overviewView = () => {
+      const { width, height, top, bottom } = size;
+      const { yaw, pitch } = cam.current;
+      const key = `${width}x${height}:${top}:${bottom}:${is3d ? `${yaw}:${pitch}` : "2d"}`;
+      if (key !== overviewKey) {
+        overviewKey = key;
+        overview = fitView(geo, {
+          width,
+          height,
+          yaw: is3d ? yaw : 0,
+          pitch: is3d ? pitch : 0,
+          exaggeration: is3d ? geo.exaggeration : 0,
+          pad: Math.min(width, height) * 0.06 + 10,
+          top,
+          bottom,
+          walls: is3d,
+        });
+      }
+      return overview;
+    };
+
+    /** Blend the overview towards a view centred on the focused car. */
+    const currentView = (t, now) => {
+      const base = overviewView();
+      const { follow: on, followSince = 0, focus: n } = live.current;
+      const p = reduceMotion.matches ? 1 : clamp((now - followSince) / FOLLOW_MS, 0, 1);
+      const b = on ? easeOut(p) : 1 - easeOut(p);
+      const car = n != null ? carAt(n, t) : null;
+      if (b <= 0 || !car) return { view: base, blend: 0, settling: p < 1 };
+      const z = is3d ? carZ(n, t) : 0;
+      const mix = (a, c) => a + (c - a) * b;
+      const view = makeView({
+        width: base.width,
+        height: base.height,
+        yaw: base.yaw,
+        pitch: base.pitch,
+        exaggeration: base.E,
+        scale: mix(base.scale, base.scale * FOLLOW_ZOOM),
+        cx: mix(base.cx, car.x),
+        cy: mix(base.cy, car.y),
+        cz: mix(base.cz, z),
+        ox: mix(base.ox, 0),
+        oy: mix(base.oy, (size.top - size.bottom) / 2),
+      });
+      return { view, blend: b, settling: p < 1 };
+    };
+
+    const drawTrack = (g, v, cull) => {
+      const { width, height } = size;
+      const k = 1 + (v.scale / overviewView().scale - 1) * 0.35; // thicker lines when zoomed in
+      g.lineJoin = "round";
+      g.lineCap = "round";
+      const line = (pts) => {
+        g.beginPath();
+        pts.forEach(([px, py], i) => (i ? g.lineTo(px, py) : g.moveTo(px, py)));
+      };
+      const P = (pts, zs, i, ground = false) => project(v, pts[i][0], pts[i][1], ground ? 0 : zs[i]);
+
+      if (!is3d) {
+        if (geo.pitLane.length > 1) {
+          line(geo.pitLane.map((_, i) => P(geo.pitLane, geo.pz, i)));
+          g.strokeStyle = colours.pit;
+          g.lineWidth = 4 * k;
+          g.stroke();
+        }
+        line(geo.outline.map((_, i) => P(geo.outline, geo.oz, i)));
+        g.closePath();
+        g.strokeStyle = colours.edge;
+        g.lineWidth = 9 * k;
+        g.stroke();
+        g.strokeStyle = colours.track;
+        g.lineWidth = 6 * k;
+        g.stroke();
+      } else {
+        // Ground footprint first: where the track would be at its lowest point.
+        line(geo.outline.map((_, i) => P(geo.outline, geo.oz, i, true)));
+        g.closePath();
+        g.strokeStyle = colours.ground;
+        g.lineWidth = 1;
+        g.stroke();
+
+        const drawn = [];
+        for (const c of chunks) {
+          const pts = c.kind === "track" ? geo.outline : geo.pitLane;
+          const zs = c.kind === "track" ? geo.oz : geo.pz;
+          const top = c.idx.map((i) => P(pts, zs, i));
+          const foot = c.kind === "track" ? c.idx.map((i) => P(pts, zs, i, true)) : null;
+          if (cull) {
+            const xs = [...top, ...(foot ?? [])].map((p) => p[0]);
+            const ys = [...top, ...(foot ?? [])].map((p) => p[1]);
+            const m = 40;
+            if (Math.max(...xs) < -m || Math.min(...xs) > width + m || Math.max(...ys) < -m || Math.min(...ys) > height + m) continue;
+          }
+          const depth = top.reduce((a, p) => a + p[2], 0) / top.length;
+          drawn.push({ c, top, foot, ext: c.ext.map((i) => P(pts, zs, i)), depth });
+        }
+        drawn.sort((a, b) => b.depth - a.depth);
+        for (const { c, top, foot, ext } of drawn) {
+          if (c.kind === "track") {
+            // Walls only under the track: the pit lane runs beside the main
+            // straight at almost the same height and its wall would cover it.
+            g.beginPath();
+            foot.forEach(([px, py], i) => (i ? g.lineTo(px, py) : g.moveTo(px, py)));
+            for (let i = top.length - 1; i >= 0; i--) g.lineTo(top[i][0], top[i][1]);
+            g.closePath();
+            g.fillStyle = colours.wall;
+            g.fill();
+            line(top);
+            g.strokeStyle = colours.edge;
+            g.lineWidth = 9 * k;
+            g.stroke();
+            line(ext);
+            g.strokeStyle = colours.track;
+            g.lineWidth = 6 * k;
+            g.stroke();
+          } else {
+            line(ext);
+            g.strokeStyle = colours.pit;
+            g.lineWidth = 4 * k;
+            g.stroke();
+          }
+        }
+      }
+
+      // Start/finish: a short bar across the track at the first outline point.
+      const [ax, ay] = P(geo.outline, geo.oz, 0);
+      const [bx, by] = P(geo.outline, geo.oz, 1);
+      const len = Math.hypot(bx - ax, by - ay) || 1;
+      const nx = (-(by - ay) / len) * 8 * k;
+      const ny = ((bx - ax) / len) * 8 * k;
+      g.beginPath();
+      g.moveTo(ax - nx, ay - ny);
+      g.lineTo(ax + nx, ay + ny);
+      g.strokeStyle = colours.text;
+      g.lineWidth = 2;
+      g.stroke();
+    };
+
+    const draw = (t, now) => {
+      const { dpr, width, height } = size;
+      if (!width || !height) return; // hidden, e.g. collapsed on a phone
+      const { view, blend, settling } = currentView(t, now);
+      const key = `${replay.clock.version}:${cam.current.version}:${width}x${height}:${live.current.focus}:${blend}:${is3d}`;
+      if (key === drawnKey && !settling) return;
+      drawnKey = key;
+
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, width, height);
+      if (blend > 0) {
+        drawTrack(ctx, view, true);
+      } else {
+        const sk = `${overviewKey}:${dpr}`;
+        if (!staticLayer || sk !== staticKey) {
+          staticKey = sk;
+          staticLayer ??= document.createElement("canvas");
+          staticLayer.width = canvas.width;
+          staticLayer.height = canvas.height;
+          const g = staticLayer.getContext("2d");
+          g.setTransform(dpr, 0, 0, dpr, 0, 0);
+          drawTrack(g, view, false);
+        }
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        ctx.drawImage(staticLayer, 0, 0);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+
+      const focusN = live.current.focus;
+      const cars = [];
+      for (const d of manifest.drivers) {
+        if (manifest.retired[d.number] != null && t > manifest.retired[d.number] + 20) continue;
+        const p = carAt(d.number, t);
+        if (!p) continue;
+        const [px, py, depth] = project(view, p.x, p.y, is3d ? carZ(d.number, t) : 0);
+        cars.push({ d, px, py, depth, focused: d.number === focusN });
+      }
+      // Far cars first; the focused car always on top.
+      cars.sort((a, b) => a.focused - b.focused || b.depth - a.depth);
+
+      // Labels: focused first, then any that don't collide with one placed.
+      const placed = [];
+      const labelled = new Set();
+      for (const c of [...cars].reverse()) {
+        if (labels !== "all" && !c.focused) continue;
+        if (placed.every(([lx, ly]) => Math.abs(lx - c.px) > 30 || Math.abs(ly - c.py) > 11)) {
+          placed.push([c.px, c.py]);
+          labelled.add(c.d.number);
+        }
+      }
+      ctx.font = `600 10px ${colours.font}`;
+      ctx.textBaseline = "middle";
+      for (const { d, px, py, focused } of cars) {
+        ctx.beginPath();
+        ctx.arc(px, py, focused ? 6.5 : 5, 0, Math.PI * 2);
+        ctx.fillStyle = d.colour ?? colours.dim;
+        ctx.fill();
+        ctx.lineWidth = focused ? 2 : 1;
+        ctx.strokeStyle = focused ? colours.text : colours.bg;
+        ctx.stroke();
+        if (labelled.has(d.number)) {
+          ctx.fillStyle = focused ? colours.text : colours.dim;
+          ctx.fillText(d.code, px + 9, py);
+        }
+      }
+      canvas.cars = cars;
+    };
+
+    resize();
+    const ro = new ResizeObserver(resize);
+    ro.observe(wrap);
+    const off = replay.onFrame(draw);
+
+    // Orbit by dragging (3D only); a click without a drag focuses a car.
+    let drag = null;
+    const onDown = (e) => {
+      drag = { x: e.clientX, y: e.clientY, moved: false, mouse: e.pointerType === "mouse" };
+    };
+    const onMove = (e) => {
+      if (!drag || !is3d) return;
+      const dx = e.clientX - drag.x;
+      const dy = e.clientY - drag.y;
+      if (!drag.moved && Math.hypot(dx, dy) < 4) return;
+      if (!drag.moved) canvas.setPointerCapture?.(e.pointerId);
+      drag.moved = true;
+      cam.current.yaw += dx * 0.008;
+      if (drag.mouse) cam.current.pitch = clamp(cam.current.pitch - dy * 0.005, ...PITCH_RANGE);
+      cam.current.version++;
+      drag.x = e.clientX;
+      drag.y = e.clientY;
+    };
+    const onUp = (e) => {
+      const moved = drag?.moved;
+      drag = null;
+      if (moved) return;
+      const rect = canvas.getBoundingClientRect();
+      let best = null;
+      let bestD = 16;
+      for (const c of canvas.cars ?? []) {
+        const d = Math.hypot(c.px - (e.clientX - rect.left), c.py - (e.clientY - rect.top));
+        if (d < bestD) {
+          best = c.d.number;
+          bestD = d;
+        }
+      }
+      if (best != null) onFocus?.(best);
+    };
+    const onCancel = () => {
+      drag = null;
+    };
+    canvas.addEventListener("pointerdown", onDown);
+    canvas.addEventListener("pointermove", onMove);
+    canvas.addEventListener("pointerup", onUp);
+    canvas.addEventListener("pointercancel", onCancel);
+    return () => {
+      off();
+      ro.disconnect();
+      canvas.removeEventListener("pointerdown", onDown);
+      canvas.removeEventListener("pointermove", onMove);
+      canvas.removeEventListener("pointerup", onUp);
+      canvas.removeEventListener("pointercancel", onCancel);
+    };
+  }, [model, geo, replay, chunks, labels, onFocus, is3d]);
+
+  const turn = (by) => {
+    cam.current.yaw += by;
+    cam.current.version++;
+  };
+  const reset = () => {
+    Object.assign(cam.current, { yaw: 0, pitch: PITCH_3D, version: cam.current.version + 1 });
+  };
+
+  return (
+    <div ref={wrapRef} className={`rp-track ${is3d ? "rp-track--3d" : ""} ${className}`}>
+      <canvas
+        ref={canvasRef}
+        role="img"
+        aria-label={`Track map${is3d ? ` in 3D, height exaggerated ${geo.exaggeration} times` : ""}, showing every car. The timing table lists the same order.`}
+      />
+      <div className="rp-track__tools">
+        {onFollowChange && (
+          <button type="button" className="btn btn--sm" onClick={() => onFollowChange(!follow)} aria-pressed={follow} title="Follow the focused car (F)">
+            {follow ? `Following ${focusCode ?? ""}` : "Follow"}
+          </button>
+        )}
+        {geo.hasElevation && onModeChange && (
+          <div className="seg seg--sm" role="group" aria-label="Track view">
+            {[
+              ["2d", "2D"],
+              ["3d", "3D"],
+            ].map(([id, label]) => (
+              <button
+                key={id}
+                type="button"
+                className={`seg__btn ${mode === id ? "is-active" : ""}`}
+                aria-pressed={mode === id}
+                onClick={() => onModeChange(id)}
+              >
+                <span className="seg__text">{label}</span>
+              </button>
+            ))}
+          </div>
+        )}
+        {is3d && onModeChange && (
+          <>
+            <button type="button" className="btn btn--sm btn--icon rp-track__turn" onClick={() => turn(-Math.PI / 4)} aria-label="Rotate the view left">
+              <FaArrowRotateLeft aria-hidden="true" />
+            </button>
+            <button type="button" className="btn btn--sm btn--icon rp-track__turn" onClick={() => turn(Math.PI / 4)} aria-label="Rotate the view right">
+              <FaArrowRotateRight aria-hidden="true" />
+            </button>
+            <button type="button" className="btn btn--sm" onClick={reset}>
+              Reset
+            </button>
+          </>
+        )}
+      </div>
+      {is3d && <span className="rp-track__scale mono">Height ×{geo.exaggeration}</span>}
+    </div>
+  );
+}

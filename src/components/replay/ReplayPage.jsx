@@ -1,0 +1,311 @@
+// /replay/:season/:round/:kind? — replays one baked race or sprint.
+// Loads the manifest (JSON) and positions (binary, decoded in a worker),
+// then hands a model and a shared playback clock to the chosen view.
+
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { useParams, useSearchParams } from "react-router";
+import { useQuery } from "@tanstack/react-query";
+import { NotFoundError } from "../../api/http";
+import { SPEEDS } from "../../replay/clock";
+import { createModel, fmtGap, frameAt, raceControlAt, telemetryAt } from "../../replay/model";
+import { fetchManifest, fetchPositions, fetchTelemetry } from "../../replay/source";
+import { trackGeometry } from "../../replay/track";
+import { QueryError, State } from "../State";
+import { FLAG_LABEL, RaceStatus } from "./ReplayParts";
+import { Timeline } from "./Timeline";
+import { useClockState, useReplayClock } from "./useReplayClock";
+import { VIEWS } from "./ReplayViews";
+import "../../css/replay.css";
+
+const FIRST_SEASON = 2023; // OpenF1 has car positions from 2023 on
+const PHONE = "(max-width: 760px)";
+
+const store = {
+  get: (k) => {
+    try {
+      return localStorage.getItem(k);
+    } catch {
+      return null;
+    }
+  },
+  set: (k, v) => {
+    try {
+      localStorage.setItem(k, v);
+    } catch {
+      /* private mode: preferences just don't persist */
+    }
+  },
+};
+
+function useMedia(query) {
+  const [match, setMatch] = useState(() => window.matchMedia(query).matches);
+  useEffect(() => {
+    const mq = window.matchMedia(query);
+    const on = () => setMatch(mq.matches);
+    mq.addEventListener("change", on);
+    return () => mq.removeEventListener("change", on);
+  }, [query]);
+  return match;
+}
+
+const isTyping = (el) =>
+  el && (el.isContentEditable || el.tagName === "TEXTAREA" || el.tagName === "SELECT" || (el.tagName === "INPUT" && el.type !== "range"));
+
+/** One sentence per moment, read out on request: the tower is too busy to be a live region. */
+function describe(frame, focusRow, flagLabel) {
+  const top = frame.rows
+    .filter((r) => r.rank)
+    .slice(0, 3)
+    .map((r) => `${r.rank} ${r.name}${r.rank > 1 ? ` ${fmtGap(r)}` : ""}`);
+  const focus = focusRow ? ` Focused: ${focusRow.name}, ${focusRow.rank ? `P${focusRow.rank}, ${fmtGap(focusRow)}` : "out"}.` : "";
+  return `Lap ${frame.lap} of ${frame.totalLaps}, ${flagLabel}. ${top.join(", ")}.${focus}`;
+}
+
+function Replay({ manifest, positions, season, round, kind }) {
+  const model = useMemo(() => createModel(manifest, positions), [manifest, positions]);
+  const geo = useMemo(() => trackGeometry(manifest), [manifest]);
+  const [params, setParams] = useSearchParams();
+  const isPhone = useMedia(PHONE);
+
+  const patchParams = useCallback(
+    (patch) =>
+      setParams(
+        (prev) => {
+          const next = new URLSearchParams(prev);
+          for (const [k, v] of Object.entries(patch)) {
+            if (v == null) next.delete(k);
+            else next.set(k, String(v));
+          }
+          return next;
+        },
+        { replace: true, preventScrollReset: true },
+      ),
+    [setParams],
+  );
+
+  // ?t= is seconds from lights out, so a shared link survives re-bakes.
+  const initialT = useMemo(() => {
+    const t = Number(params.get("t"));
+    return params.has("t") && Number.isFinite(t) ? model.start + t : undefined;
+    // Only read on mount; later changes come from the clock itself.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [model]);
+  const replay = useReplayClock(model, initialT);
+  const { clock } = replay;
+  const state = useClockState(replay);
+  const frame = useMemo(() => frameAt(model, state.time), [model, state.time]);
+  const raceControl = useMemo(() => raceControlAt(manifest, state.time, 8), [manifest, state.time]);
+
+  // Focus: ?driver=, else the pole sitter (giving nothing about the result away).
+  const pole = useMemo(() => [...model.startPos].sort((a, b) => a[1] - b[1])[0]?.[0] ?? manifest.drivers[0].number, [model, manifest]);
+  const paramDriver = Number(params.get("driver"));
+  const focus = model.info.has(paramDriver) ? paramDriver : pole;
+  const setFocus = useCallback((n) => patchParams({ driver: n === pole ? null : n }), [patchParams, pole]);
+  const focusRow = frame.rows.find((r) => r.n === focus);
+
+  const savedView = params.get("view") ?? store.get("replay.view");
+  const wanted = VIEWS[savedView] ? savedView : "track";
+  const view = isPhone && VIEWS[wanted].desktopOnly ? "track" : wanted;
+  const setView = (v) => {
+    store.set("replay.view", v);
+    patchParams({ view: v });
+  };
+
+  const [trackMode, setTrackModeState] = useState(() => store.get("replay.track") ?? (geo.hasElevation ? "3d" : "2d"));
+  const setTrackMode = (m) => {
+    store.set("replay.track", m);
+    setTrackModeState(m);
+  };
+  const [follow, setFollow] = useState(false);
+
+  // Write ?t= once playback rests, not on every frame.
+  useEffect(() => {
+    if (state.playing) return undefined;
+    const t = Math.round(state.time - model.start);
+    const value = t === 0 ? null : String(t);
+    if (value === params.get("t")) return undefined;
+    const id = setTimeout(() => patchParams({ t: value }), 400);
+    return () => clearTimeout(id);
+  }, [state.playing, state.time, model, params, patchParams]);
+
+  // Telemetry for the focused car, one file per driver, on demand.
+  const teleFile = manifest.files.telemetry?.[focus];
+  const teleQuery = useQuery({
+    queryKey: ["replay", season, round, kind, teleFile],
+    queryFn: fetchTelemetry,
+    enabled: Boolean(teleFile),
+    staleTime: Infinity,
+    gcTime: 5 * 60 * 1000,
+  });
+  const tele = telemetryAt(teleQuery.data?.arrays, state.time);
+  const teleStatus = !teleFile ? "none" : teleQuery.isError ? "error" : teleQuery.isPending ? "loading" : "ready";
+
+  // Keyboard: Space, ←/→ (±5 s), Shift+←/→ (±1 lap), [ and ] (speed), F (follow).
+  useEffect(() => {
+    const onKey = (e) => {
+      if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey || isTyping(document.activeElement)) return;
+      const tag = document.activeElement?.tagName;
+      const dir = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
+      if (e.key === " ") {
+        if (tag === "BUTTON" || tag === "A") return; // Space activates the focused control
+        e.preventDefault();
+        clock.toggle();
+      } else if (dir) {
+        e.preventDefault();
+        clock.seek(e.shiftKey ? model.lapStep(clock.time, dir) : clock.time + 5 * dir);
+      } else if (e.key === "[" || e.key === "]") {
+        const i = SPEEDS.indexOf(clock.speed) + (e.key === "]" ? 1 : -1);
+        clock.setSpeed(SPEEDS[Math.max(0, Math.min(SPEEDS.length - 1, i))]);
+      } else if (e.key === "f" || e.key === "F") {
+        setFollow((f) => !f);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [clock, model]);
+
+  // Race control is announced while it can be followed (1–2×); faster, it'd be noise.
+  const [rcAnnounce, setRcAnnounce] = useState("");
+  const latest = raceControl[0];
+  useEffect(() => {
+    if (latest && state.playing && state.speed <= 2) setRcAnnounce(`Race control: ${latest.message}`);
+    // Announce on a new message only.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [latest?.t, latest?.message]);
+  const [announce, setAnnounce] = useState("");
+
+  const s = manifest.session;
+  useEffect(() => {
+    const prev = document.title;
+    document.title = `${s.season} ${s.raceName}${kind === "sprint" ? " Sprint" : ""} replay · F1 Dash`;
+    return () => {
+      document.title = prev;
+    };
+  }, [s, kind]);
+
+  const { Component } = VIEWS[view];
+  const props = { model, geo, replay, frame, raceControl, focus, setFocus, focusRow, tele, teleStatus, trackMode, setTrackMode, follow, setFollow, isPhone };
+
+  return (
+    <main className={`rp rp--${view}`} id="main">
+      <header className="rp-head">
+        <div className="rp-head__title">
+          <h1 className="rp-head__name">
+            {s.raceName}
+            {kind === "sprint" && <span className="rp-head__kind"> Sprint</span>}
+          </h1>
+          <p className="rp-head__meta mono">
+            {s.season} · R{s.round} · {s.circuit}
+          </p>
+        </div>
+        <RaceStatus frame={frame} />
+        <div className="rp-head__tools">
+          <div className="seg seg--sm" role="group" aria-label="View">
+            {Object.entries(VIEWS)
+              .filter(([, v]) => !(isPhone && v.desktopOnly))
+              .map(([id, v]) => (
+                <button key={id} type="button" className={`seg__btn ${view === id ? "is-active" : ""}`} aria-pressed={view === id} onClick={() => setView(id)}>
+                  <span className="seg__text">{v.label}</span>
+                </button>
+              ))}
+          </div>
+          <button
+            type="button"
+            className="btn btn--sm rp-head__announce"
+            onClick={() => setAnnounce(describe(frame, focusRow, frame.flag === "GREEN" ? "green flag" : FLAG_LABEL[frame.flag].toLowerCase()))}
+          >
+            Read race state
+          </button>
+        </div>
+      </header>
+
+      <Component {...props} />
+
+      <div className="rp-dock">
+        <Timeline model={model} clock={clock} state={state} frame={frame} focus={focus} />
+      </div>
+
+      <div className="visually-hidden" role="status" aria-live="polite">
+        {announce}
+      </div>
+      <div className="visually-hidden" aria-live="polite">
+        {rcAnnounce}
+      </div>
+    </main>
+  );
+}
+
+function Message({ children }) {
+  return (
+    <main className="page" id="main">
+      <section className="panel state-panel">{children}</section>
+    </main>
+  );
+}
+
+export default function ReplayPage() {
+  const { season: seasonParam, round: roundParam, kind = "race" } = useParams();
+  const season = Number(seasonParam);
+  const round = Number(roundParam);
+  const valid = Number.isInteger(season) && Number.isInteger(round) && round > 0 && (kind === "race" || kind === "sprint");
+  const supported = valid && season >= FIRST_SEASON;
+
+  const manifestQuery = useQuery({
+    queryKey: ["replay", season, round, kind],
+    queryFn: fetchManifest,
+    enabled: supported,
+    staleTime: Infinity,
+  });
+  const positionsFile = manifestQuery.data?.files.positions;
+  const positionsQuery = useQuery({
+    queryKey: ["replay", season, round, kind, positionsFile],
+    queryFn: fetchPositions,
+    enabled: Boolean(positionsFile),
+    staleTime: Infinity,
+    gcTime: 5 * 60 * 1000,
+  });
+
+  if (!valid) {
+    return (
+      <Message>
+        <State kind="empty" title="No such replay" action={{ label: "Season calendar", to: "/calendar" }}>
+          Replay links look like /replay/2024/12, or /replay/2024/6/sprint for a sprint.
+        </State>
+      </Message>
+    );
+  }
+  if (!supported) {
+    return (
+      <Message>
+        <State kind="empty" title="No replay for this season" action={{ label: "Season calendar", to: "/calendar" }}>
+          Car positions are only published from the 2023 season onwards.
+        </State>
+      </Message>
+    );
+  }
+  const error = manifestQuery.error ?? positionsQuery.error;
+  if (error instanceof NotFoundError) {
+    return (
+      <Message>
+        <State kind="empty" title="Replay not ready yet" action={{ label: "Season calendar", to: "/calendar" }}>
+          Replays are processed once a day, usually within 24 hours of the chequered flag. Races that haven't happened yet have no replay.
+        </State>
+      </Message>
+    );
+  }
+  if (error) {
+    return (
+      <Message>
+        <QueryError what="Replay" error={error} onRetry={() => (manifestQuery.error ? manifestQuery.refetch() : positionsQuery.refetch())} />
+      </Message>
+    );
+  }
+  if (!manifestQuery.data || !positionsQuery.data) {
+    return (
+      <Message>
+        <State kind="loading">Loading replay…</State>
+      </Message>
+    );
+  }
+  return <Replay key={`${season}/${round}/${kind}`} manifest={manifestQuery.data} positions={positionsQuery.data} season={season} round={round} kind={kind} />;
+}

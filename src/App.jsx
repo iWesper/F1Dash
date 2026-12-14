@@ -28,6 +28,7 @@ const Auth = lazy(() => import("./components/auth").then((m) => ({ default: m.Au
 const Favorites = lazy(() => import("./components/Favorites"));
 const Calendar = lazy(() => import("./components/Calendar"));
 const DriverPage = lazy(() => import("./components/DriverPage"));
+const ReplayPage = lazy(() => import("./components/replay/ReplayPage"));
 const NotFound = lazy(() => import("./components/NotFound"));
 
 // One cache for the whole app: panels that share data (schedule, standings)
@@ -161,6 +162,7 @@ const router = createBrowserRouter([
       { path: "/favorites", element: <FavoritesRoute /> },
       { path: "/calendar", element: <Calendar /> },
       { path: "/driver/:driverId", element: <DriverRoute /> },
+      { path: "/replay/:season/:round/:kind?", element: <ReplayPage /> },
       { path: "*", element: <NotFound /> },
     ],
   },

@@ -1,0 +1,289 @@
+// Replay model: everything the page derives from a baked session (manifest
+// plus decoded positions). Pure functions only, so it runs anywhere and is
+// unit-tested; the components read from it at frame rate.
+
+import { GAP_MAX, GAP_NONE } from "./format.js";
+
+/** Catmull-Rom between p1 and p2 (t in 0..1), with p0 and p3 as neighbours. */
+export const catmullRom = (p0, p1, p2, p3, t) =>
+  0.5 * (2 * p1 + (-p0 + p2) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t * t + (-p0 + 3 * p1 - 3 * p2 + p3) * t * t * t);
+
+/** Index of the last element whose `key` is <= t (binary search), or -1. */
+export const lastIndexAtOrBefore = (rows, t, key = (r) => r.t) => {
+  let lo = 0;
+  let hi = rows.length - 1;
+  let found = -1;
+  while (lo <= hi) {
+    const mid = (lo + hi) >> 1;
+    if (key(rows[mid]) <= t) {
+      found = mid;
+      lo = mid + 1;
+    } else {
+      hi = mid - 1;
+    }
+  }
+  return found;
+};
+
+/**
+ * Build the replay model.
+ * @param manifest   session manifest (see scripts/replay/bake-session.js)
+ * @param positions  decoded positions container: { meta, arrays }
+ */
+export function createModel(manifest, positions) {
+  const { meta, arrays } = positions;
+  const driverIndex = new Map(meta.drivers.map((n, i) => [n, i]));
+  const info = new Map(manifest.drivers.map((d) => [d.number, d]));
+  const tickS = meta.tickMs / 1000;
+  const gapStepS = tickS * meta.gapEvery;
+
+  const events = [...manifest.positions].sort((a, b) => a[0] - b[0]);
+  const eventIndex = (t) => lastIndexAtOrBefore(events, t, (e) => e[0]);
+
+  // When the first car started each lap: the timeline's lap ticks.
+  const lapStart = [];
+  for (const rows of Object.values(manifest.laps)) {
+    for (const [lap, start] of rows) {
+      if (start != null) lapStart[lap] = Math.min(lapStart[lap] ?? Infinity, start);
+    }
+  }
+  const lapTicks = lapStart.map((t, lap) => ({ lap, t })).filter((l) => Number.isFinite(l.t));
+
+  // Completed, representative laps (no pit-out, not lap 1) in finishing order.
+  const completedLaps = Object.entries(manifest.laps)
+    .flatMap(([n, rows]) =>
+      rows.filter((r) => r[2] && !r[3] && r[0] > 1).map((r) => ({ n: Number(n), lap: r[0], end: r[1] + r[2], dur: r[2], sectors: r.slice(4, 7) })),
+    )
+    .sort((a, b) => a.end - b.end);
+
+  const stintsBy = new Map();
+  for (const s of manifest.stints) {
+    if (!stintsBy.has(s.driver)) stintsBy.set(s.driver, []);
+    stintsBy.get(s.driver).push(s);
+  }
+  const pitsBy = new Map();
+  for (const p of manifest.pits) {
+    if (!pitsBy.has(p.driver)) pitsBy.set(p.driver, []);
+    pitsBy.get(p.driver).push(p);
+  }
+
+  // Running order at lights out: the reference for places gained, and the
+  // default focus (the pole sitter, so the page gives nothing away).
+  const startPos = new Map();
+  for (let i = 0, last = eventIndex(manifest.clock.lightsOut); i <= last; i++) startPos.set(events[i][1], events[i][2]);
+
+  const sample = (array, di, k) => array[di * meta.ticks + Math.max(0, Math.min(meta.ticks - 1, k))];
+
+  /** Car position at time t, Catmull-Rom across the 4 Hz samples. Null if absent. */
+  const carAt = (n, t) => {
+    const di = driverIndex.get(n);
+    if (di == null) return null;
+    const f = t / tickS;
+    const k = Math.floor(f);
+    const a = f - k;
+    const here = sample(arrays.present, di, k);
+    if (!here) return null;
+    if (!sample(arrays.present, di, k + 1)) return { x: sample(arrays.x, di, k), y: sample(arrays.y, di, k) };
+    const xs = [k - 1, k, k + 1, k + 2].map((j) => sample(arrays.x, di, j));
+    const ys = [k - 1, k, k + 1, k + 2].map((j) => sample(arrays.y, di, j));
+    return { x: catmullRom(...xs, a), y: catmullRom(...ys, a) };
+  };
+
+  /** Linear interpolation on a 1 Hz per-driver stream; returns [v0, v1, a] or null. */
+  const slowPair = (array, di, t) => {
+    const f = Math.max(0, t / gapStepS);
+    const k = Math.min(meta.gapTicks - 1, Math.floor(f));
+    const k1 = Math.min(meta.gapTicks - 1, k + 1);
+    const a = Math.min(1, f - k);
+    return [array[di * meta.gapTicks + k], array[di * meta.gapTicks + k1], a];
+  };
+
+  /** Gap to the leader in seconds; null when unknown, Infinity when lapped. */
+  const gapAt = (n, t) => {
+    const di = driverIndex.get(n);
+    if (di == null) return null;
+    const [g0, g1, a] = slowPair(arrays.gap, di, t);
+    if (g0 === GAP_NONE) return null;
+    if (g0 === GAP_MAX) return Infinity;
+    const v = g1 === GAP_NONE || g1 === GAP_MAX ? g0 : g0 + (g1 - g0) * a;
+    return (v * meta.gapUnitMs) / 1000;
+  };
+
+  /** Altitude above the elevation base, in stored position units (0 without elevation). */
+  const carZ = (n, t) => {
+    const di = driverIndex.get(n);
+    if (di == null || !arrays.z) return 0;
+    const [z0, z1, a] = slowPair(arrays.z, di, t);
+    return ((z0 + (z1 - z0) * a) * meta.zUnitDm) / meta.quant;
+  };
+
+  /** The leader's current lap (from lap start times). */
+  const lapAt = (t) => {
+    const i = lastIndexAtOrBefore(lapTicks, t);
+    return i < 0 ? 0 : lapTicks[i].lap;
+  };
+
+  /** Start time of the lap before / after the leader's lap at t (for ±1 lap seeking). */
+  const lapStep = (t, dir) => {
+    const i = lastIndexAtOrBefore(lapTicks, t + 0.5);
+    if (dir > 0) return lapTicks[i + 1]?.t ?? manifest.clock.end;
+    // Back: to the start of this lap, or the previous one when already at its start.
+    const target = lapTicks[i]?.t != null && t - lapTicks[i].t > 1 ? lapTicks[i] : lapTicks[i - 1];
+    return target?.t ?? 0;
+  };
+
+  return {
+    manifest,
+    meta,
+    info,
+    events,
+    eventIndex,
+    lapTicks,
+    completedLaps,
+    stintsBy,
+    pitsBy,
+    startPos,
+    carAt,
+    gapAt,
+    carZ,
+    lapAt,
+    lapStep,
+    start: manifest.clock.lightsOut,
+    end: manifest.clock.end,
+  };
+}
+
+const lastAtOrBefore = (rows, t) => rows[lastIndexAtOrBefore(rows, t)] ?? null;
+
+/** Timing state at time t: the tower, flag, fastest lap and weather. */
+export function frameAt(model, t) {
+  const { manifest, events, eventIndex, gapAt, stintsBy, pitsBy, completedLaps } = model;
+
+  const pos = new Map();
+  for (let i = 0, last = eventIndex(t); i <= last; i++) pos.set(events[i][1], events[i][2]);
+
+  const rows = manifest.drivers.map((d) => {
+    const n = d.number;
+    const laps = manifest.laps[n] ?? [];
+    const cur = laps[lastIndexAtOrBefore(laps, t, (r) => r[1] ?? Infinity)];
+    const lap = cur?.[0] ?? 0;
+    let lastLap = null;
+    for (let i = laps.length - 1; i >= 0; i--) {
+      if (laps[i][2] && laps[i][1] + laps[i][2] <= t) {
+        lastLap = laps[i][2];
+        break;
+      }
+    }
+    const atLap = Math.max(1, lap);
+    const stint = (stintsBy.get(n) ?? []).find((s) => s.lapStart <= atLap && (s.lapEnd ?? Infinity) >= atLap) ?? null;
+    const retired = manifest.retired[n] != null && t >= manifest.retired[n];
+    const finished = manifest.finished[n] != null && t >= manifest.finished[n];
+    const pitList = pitsBy.get(n) ?? [];
+    const pitting = pitList.find((p) => t >= p.t && t < p.t + (p.laneS ?? 25));
+    return {
+      n,
+      code: d.code,
+      name: d.lastName ?? d.name ?? d.code,
+      fullName: d.name,
+      team: d.team,
+      colour: d.colour,
+      position: pos.get(n) ?? Infinity,
+      lap,
+      gap: retired || t < manifest.clock.lightsOut ? null : gapAt(n, t),
+      lastLap,
+      compound: stint?.compound ?? null,
+      tyreAge: stint ? (stint.ageAtStart ?? 0) + Math.max(0, atLap - stint.lapStart) : null,
+      pits: pitList.filter((p) => p.t <= t).length,
+      inPit: Boolean(pitting),
+      retired,
+      finished,
+    };
+  });
+
+  rows.sort((a, b) => a.retired - b.retired || a.position - b.position || a.n - b.n);
+  const leader = rows[0];
+  const leaderLapS = leader?.lastLap ?? 90;
+  rows.forEach((r, i) => {
+    r.rank = r.retired ? null : i + 1;
+    const from = model.startPos.get(r.n);
+    r.gained = r.rank != null && from != null && t >= manifest.clock.lightsOut ? from - r.rank : null;
+    const ahead = rows[i - 1];
+    r.lapsDown =
+      r.gap === Infinity
+        ? Math.max(1, r.lap > 0 && leader ? leader.lap - r.lap : 1)
+        : r.gap != null && r.gap >= leaderLapS
+          ? Math.floor(r.gap / leaderLapS)
+          : 0;
+    r.interval = i === 0 || r.gap == null || ahead?.gap == null || r.lapsDown || ahead.lapsDown ? null : Math.max(0, r.gap - ahead.gap);
+  });
+
+  const period = manifest.periods.find((p) => t >= p.start && t < p.end) ?? null;
+  const flag = leader?.finished ? "CHEQUERED" : t < manifest.clock.lightsOut ? "FORMATION" : (period?.type ?? "GREEN");
+
+  let fastest = null;
+  for (const l of completedLaps) {
+    if (l.end > t) break;
+    if (!fastest || l.dur < fastest.dur) fastest = l;
+  }
+
+  return {
+    t,
+    rows,
+    lap: Math.min(leader?.lap ?? 0, manifest.session.totalLaps),
+    totalLaps: manifest.session.totalLaps,
+    flag,
+    period,
+    fastest,
+    weather: lastAtOrBefore(manifest.weather, t),
+  };
+}
+
+/** The focused car's telemetry sample at or before t; null until loaded. */
+export const telemetryAt = (arrays, t) => {
+  if (!arrays?.t?.length) return null;
+  const i = lastIndexAtOrBefore(arrays.t, t * 1000, (ms) => ms);
+  if (i < 0) return null;
+  return {
+    speed: arrays.speed[i],
+    rpm: arrays.rpm[i],
+    gear: arrays.gear[i],
+    throttle: arrays.throttle[i],
+    brake: arrays.brake[i],
+    // OpenF1's DRS status: 10, 12 and 14 mean the flap is open; 8 is eligible.
+    drs: arrays.drs[i] >= 10,
+    drsEligible: arrays.drs[i] === 8,
+  };
+};
+
+/** Race control messages up to t, newest first, without the blue-flag noise. */
+export const raceControlAt = (manifest, t, limit = 8) => {
+  const out = [];
+  const list = manifest.raceControl;
+  for (let i = lastIndexAtOrBefore(list, t); i >= 0 && out.length < limit; i--) {
+    if (list[i].flag !== "BLUE") out.push(list[i]);
+  }
+  return out;
+};
+
+export const fmtGap = (row) => {
+  if (row.retired) return "OUT";
+  if (row.rank === 1) return "Leader";
+  if (row.gap == null) return "—";
+  if (row.lapsDown) return `+${row.lapsDown} L`;
+  return `+${row.gap.toFixed(1)}`;
+};
+export const fmtInterval = (row) => (row.interval == null ? "" : `+${row.interval.toFixed(1)}`);
+export const fmtLap = (s) => {
+  if (!s) return "—";
+  const m = Math.floor(s / 60);
+  return `${m}:${(s - m * 60).toFixed(3).padStart(6, "0")}`;
+};
+/** Race clock relative to lights out: "−3:20" before the start, "1:02:15" after an hour. */
+export const fmtClock = (s) => {
+  const sign = s < 0 ? "−" : "";
+  const a = Math.abs(Math.round(s));
+  const h = Math.floor(a / 3600);
+  const m = Math.floor((a % 3600) / 60);
+  const sec = a % 60;
+  return `${sign}${h ? `${h}:` : ""}${String(m).padStart(h ? 2 : 1, "0")}:${String(sec).padStart(2, "0")}`;
+};

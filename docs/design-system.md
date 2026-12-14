@@ -19,6 +19,11 @@ tokens only; a literal colour, radius or easing in a component is a bug.
 | `--yellow` | Caution: errors that can be retried, favourites. |
 | `--rain` | Chance of rain in the weather strip. |
 
+Two exceptions keep F1's own conventions in the race replay, where readers
+expect them: tyre compounds (`--tyre-*`: soft red, medium yellow, hard white,
+intermediate green, wet blue) and the telemetry brake trace (red, beside a
+green throttle). Both are data, not decoration, and appear nowhere else.
+
 Team colours (`src/data/teams.js`) appear only as the 4px bar beside a driver
 or team, and as chart lines. Purple/green/yellow carry meaning; never use them
 as decoration.

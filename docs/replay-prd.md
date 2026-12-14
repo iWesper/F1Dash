@@ -127,7 +127,10 @@ driver for telemetry.
 - Playback clock driven by `requestAnimationFrame`, decoupled from React;
   React state updates for the tower are throttled to the tick rate.
 - Static track drawn once to an offscreen canvas; only cars redrawn per
-  frame, with high-DPI scaling.
+  frame, and only when the clock, camera or focus changed. High-DPI scaling
+  is capped at 2×: past that, phones pay frame time for no visible gain.
+- While following a car the track is redrawn every frame, skipping the
+  chunks that fall outside the viewport.
 - Car positions interpolated with Catmull-Rom between 4 Hz samples.
 - Follow-driver camera pans smoothly, or snaps under reduced motion.
 - 3D view: orthographic, drawn far to near in chunks with walls down to the
@@ -153,9 +156,11 @@ driver for telemetry.
    decode), GitHub Action (daily 06:00 UTC + manual dispatch), backfill of
    2023 onward into `f1dash-data`.
 3. **Replay engine and page:** layout prototype first, then worker decoder,
-   playback clock, canvas, tower, timeline, controls, URL state.
-4. **Detail layers:** telemetry panel, race control feed, weather, entry
-   points, search, spoiler toggle, "not processed yet" state.
+   playback clock, canvas, tower, timeline, controls, URL state. The three
+   views needed the telemetry panel, race control feed, weather and the
+   "not processed yet" state, so those ship here too.
+4. **Entry points:** the `/replay` index with its spoiler toggle, "Replay"
+   actions on past races in `Calendar` and `LastRace`, replays in search.
 
 ### Layout
 
@@ -169,13 +174,16 @@ numbers. All views share one clock, focus and URL; the choice is kept in
   docked below. No page scroll on desktop.
 - **Broadcast:** track canvas 8 cols, timing tower 4 cols; telemetry and race
   control in a row below; timeline pinned to the viewport bottom.
-- **Timing:** a dense timing table (gap, interval, last lap, tyre, pits)
-  first, track, telemetry and race control in a side rail, timeline in a
-  sticky scoreboard at the top.
+- **Timing:** a dense timing table (places gained since the start, gap,
+  interval, last lap, tyre, pits) first; track, telemetry and race control
+  in a side rail.
+- The timeline dock sits at the bottom in every view, so switching views
+  never moves the controls.
 - **Mobile:** two views, because Track and Broadcast collapse to the same
-  stack on a phone. Track: map on top (~50% viewport height), timeline,
-  compact tower below, telemetry and race control behind tabs. Timing: the
-  table with the map behind a "Show track" toggle.
+  stack on a phone. Track: map on top (~58% viewport height), compact tower
+  and telemetry below, timeline pinned to the bottom of the screen. Timing:
+  the table, then telemetry and race control, with the map behind a "Show
+  track" toggle.
 - Clicking a tower row or a car focuses that driver.
 
 ## Manual setup (outside the codebase)
