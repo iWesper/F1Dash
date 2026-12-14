@@ -17,11 +17,16 @@ university project; the live site is [f1.luiscosta.dev](https://f1.luiscosta.dev
 npm run dev       # Vite dev server on http://localhost:3000 (opens browser)
 npm run build     # production build -> dist/
 npm run preview   # serve the production build (http://localhost:4173)
+npm test          # Vitest: replay format + bake maths only
+npm run bake:replays -- --out <dir> [--season 2024 --round 12 --cache <dir>]
 ```
 
-There is **no test runner and no linter configured** — `npm test`, `npm start`,
-and `npm run lint` do not exist. Don't suggest or rely on them. Verify changes
-by building and exercising the app in a browser.
+**Vitest covers only pure data code** (`src/**/*.test.js`,
+`scripts/**/*.test.js`): the replay container format and the bake's
+geometry/timing maths, where off-by-one errors produce plausible-looking but
+wrong replays. There are no UI tests and no linter (`npm start` and
+`npm run lint` don't exist) — verify UI changes by building and exercising
+the app in a browser.
 
 ## Critical: this was migrated from Create React App to Vite
 
@@ -122,6 +127,49 @@ This is the single most common source of mistakes here.
 - Weather (WorldWeatherOnline — forecasts only exist ~14 days out), News
   (webz.io), YouTube Data API (reads the channel's uploads playlist: 1 quota
   unit vs 100 for search), Wikipedia (driver photos, unkeyed).
+
+## Race replays
+
+Plan and scope: `docs/replay-prd.md`. Replays are **baked, not fetched live**:
+OpenF1 (`api.openf1.org`, positions from 2023 on, 3 req/s and 30 req/min,
+CC BY-NC-SA 4.0) is far too slow and heavy to call from the browser
+(~25 requests, tens of MB of JSON per race). Viewers never call OpenF1.
+
+- `scripts/replay/bake.mjs` — CLI. Finds finished races/sprints, maps them
+  to Jolpica rounds by date, skips ones already baked, writes files, rebuilds
+  `v1/index.json`. Uses only Node built-ins (no `npm ci` in CI). `--cache`
+  stores API responses on disk for local iteration.
+- `scripts/replay/bake-session.js` — one session: resample every car onto a
+  4 Hz clock, fit the track north-up against `f1-circuits.geojson`
+  (Procrustes over every start offset/direction/mirror), detect the pit lane,
+  compute gaps, encode.
+- `scripts/replay/derive.js` — lights out, SC/VSC/red periods (from race
+  control text: OpenF1 has no track-status feed), lap-anchored progress, and
+  gaps. Gap = how long ago (on a clock that stops during red flags) the
+  leader passed this car's current point; it matches official results to
+  ~0.05 s. Don't switch to OpenF1 `intervals`: it's 4 s granular and missing
+  for some sessions.
+- `src/replay/format.js` — the binary container, **shared by the bake and the
+  browser decoder**. Change the layout only here, and bump `FORMAT_VERSION`
+  (files live under `v{version}/`, so old and new can coexist).
+- OpenF1 quirks: positions are decimetres in an arbitrary local frame; the
+  pit `date` is ~30 s before pit entry (the lane is found geometrically
+  instead); an empty result is a 404; lap 1 `date_start` is often null (it's
+  lights out); `drs` is a status code (0/1 off, 8 eligible, 10/12/14
+  open). Jolpica's Cloudflare rejects Node's default User-Agent.
+- Positions are stored at 0.5 m (OpenF1 isn't more accurate than that) and
+  gaps at 1 Hz (`meta.gapEvery` ticks); both streams are delta-coded and
+  byte-shuffled before gzip. A race is ~0.6 MB of positions, ~90 KB of
+  manifest, and ~65 KB of telemetry per driver (loaded on demand).
+- Gap accuracy against OpenF1's official intervals: median ~0.08 s, p90
+  ~0.3 s; seconds apart only during pit cycles and neutralisations, where the
+  official feed is stale. Re-check with real sessions after changing
+  `derive.js`: the leader is the official P1, the clock stops from a red flag
+  until the field passes where it parked, and finishers freeze at their
+  official gap.
+- `.github/workflows/bake-replays.yml` — daily at 06:17 UTC plus manual
+  dispatch for backfill; pushes to the public data repo (Pages) with the
+  `DATA_REPO_TOKEN` secret.
 
 ## Performance / bundle discipline
 
