@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { FaPlay } from "react-icons/fa6";
 import { useQuery } from "@tanstack/react-query";
@@ -101,8 +102,9 @@ const Slot = ({ label, children, className = "" }) => (
  *   [ paddock                                 ]
  *
  * The stage plays a replay of the circuit the lead is about (or shows its
- * map). The rail stacks its panels at their natural height so nothing is
- * stretched over empty space. From 761 to 1100 px the standings take the full
+ * map). The rail stacks its panels at their natural height; the standings
+ * panel stretches to the rail's bottom edge by showing as many driver rows
+ * as fit. From 761 to 1100 px the standings take the full
  * width and the rail becomes two columns; below 761 px everything is one
  * column in this order.
  *
@@ -121,6 +123,8 @@ const Dashboard = ({ setAlert }) => {
   const [params] = useSearchParams();
   const next = useQuery({ queryKey: ["nextRace"], queryFn: fetchNextRace });
   const last = useQuery({ queryKey: ["lastRace"], queryFn: fetchLastRace });
+  // The rail's height sets how many standings rows fit beside it.
+  const [railEl, setRailEl] = useState(null);
 
   let top;
   let rail = null;
@@ -204,8 +208,14 @@ const Dashboard = ({ setAlert }) => {
       </ErrorBoundary>
       <div className="dash__top">{top}</div>
       <div className={`dash__mid ${rail ? "" : "dash__mid--solo"}`}>
-        <Slot label="the standings"><StandingsBox setAlert={setAlert} /></Slot>
-        {rail && <div className="dash__rail">{rail}</div>}
+        <Slot label="the standings" className="dash__standings">
+          <StandingsBox setAlert={setAlert} fitTo={railEl} />
+        </Slot>
+        {rail && (
+          <div className="dash__rail" ref={setRailEl}>
+            {rail}
+          </div>
+        )}
       </div>
       <Slot label="the paddock feed"><Paddock /></Slot>
     </main>

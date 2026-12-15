@@ -276,9 +276,17 @@
   align-items: start;
 }
 .dash__mid--solo { grid-template-columns: minmax(0, 1fr); }
-/* The rail stacks small panels at their own height: nothing stretched. */
-.dash__rail { display: flex; flex-direction: column; gap: var(--sp-4); }
+/* The rail stacks small panels at their own height: nothing stretched. It
+   keeps that height even when the standings grow, because the standings'
+   row count is measured from it. */
+.dash__rail { display: flex; flex-direction: column; gap: var(--sp-4); align-self: start; }
 .dash__rail .panel, .dash__mid > div > .panel { height: auto; }
+/* Beside the rail the standings panel fills the row; spare room stays inside it. */
+@media (min-width: 1101px) {
+  .dash__mid:not(.dash__mid--solo) { align-items: stretch; }
+  .dash__standings { display: flex; flex-direction: column; }
+  .dash__standings > .panel { flex: 1; }
+}
 .dash__top > *, .dash__mid > *, .dash__rail > * { min-width: 0; }
 @media (max-width: 1100px) {
   .dash__top { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
