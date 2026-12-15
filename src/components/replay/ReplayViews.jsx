@@ -34,6 +34,9 @@ export function FastestLap({ model, fastest }) {
   );
 }
 
+// Sessions without DRS (2026 on, or a wet race where it never opened) bake an empty zone list; older bakes have none at all.
+const hasDrs = (model) => !(Array.isArray(model.manifest.track.drsZones) && model.manifest.track.drsZones.length === 0);
+
 const trackProps = (p) => ({
   model: p.model,
   geo: p.geo,
@@ -65,7 +68,7 @@ export function TrackView(p) {
       </section>
       <section className="rp-tv__hud" aria-label="Focused driver">
         <DriverHead row={p.focusRow} />
-        <TelemetryReadout row={p.focusRow} tele={p.tele} status={p.teleStatus} onRetry={p.teleRetry} big />
+        <TelemetryReadout row={p.focusRow} tele={p.tele} status={p.teleStatus} onRetry={p.teleRetry} big hasDrs={hasDrs(p.model)} />
         <FastestLap model={p.model} fastest={p.frame.fastest} />
         <Weather w={p.frame.weather} />
       </section>
@@ -97,7 +100,7 @@ export function BroadcastView(p) {
       <div className="rp-bv__detail">
         <section className="panel" aria-label="Focused driver">
           <DriverHead row={p.focusRow} />
-          <TelemetryReadout row={p.focusRow} tele={p.tele} status={p.teleStatus} onRetry={p.teleRetry} />
+          <TelemetryReadout row={p.focusRow} tele={p.tele} status={p.teleStatus} onRetry={p.teleRetry} hasDrs={hasDrs(p.model)} />
         </section>
         <section className="panel" aria-labelledby="rp-bv-rc">
           <header className="panel__head">
@@ -166,7 +169,7 @@ export function TimingView(p) {
         )}
         <section className="panel" aria-label="Focused driver">
           <DriverHead row={p.focusRow} />
-          <TelemetryReadout row={p.focusRow} tele={p.tele} status={p.teleStatus} onRetry={p.teleRetry} />
+          <TelemetryReadout row={p.focusRow} tele={p.tele} status={p.teleStatus} onRetry={p.teleRetry} hasDrs={hasDrs(p.model)} />
         </section>
         <section className="panel" aria-labelledby="rp-tm-rc">
           <header className="panel__head">

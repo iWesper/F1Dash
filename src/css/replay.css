@@ -325,9 +325,12 @@
 .rp-tm__map { height: 300px; }
 .rp-tm__maptoggle { align-self: flex-start; }
 
-/* The full table needs every column it can get below wide desktops. */
+/* The full table needs every column it can get below wide desktops. The
+   Broadcast tower drops its pit count here too (the Timing view keeps it),
+   since it overflowed the panel at laptop widths. */
 @media (max-width: 93.75em) {
   .rp-table--full .rp-table__team { display: none; }
+  .rp-table--tower .rp-col-pits { display: none; }
 }
 
 /* ---- Tablet ------------------------------------------------ */

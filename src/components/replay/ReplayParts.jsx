@@ -141,7 +141,7 @@ function SectorFacts({ row }) {
  * Speed, gear, pedals and DRS for the focused car. `tele` is null while the
  * driver's file loads, or when the session was baked without telemetry.
  */
-export function TelemetryReadout({ row, tele, status, onRetry, big = false }) {
+export function TelemetryReadout({ row, tele, status, onRetry, big = false, hasDrs = true }) {
   if (!row) return null;
   // A retired car's last sample freezes (often full throttle and brake at once), so drop the gauges.
   if (status === "none" || row.retired) {
@@ -182,10 +182,13 @@ export function TelemetryReadout({ row, tele, status, onRetry, big = false }) {
           <dt className="label">RPM</dt>
           <dd className="mono">{tele?.rpm != null ? tele.rpm.toLocaleString("en-GB") : dash}</dd>
         </div>
-        <div>
-          <dt className="label">DRS</dt>
-          <dd className={tele?.drs ? "up" : ""}>{!tele ? dash : tele.drs ? "Open" : tele.drsEligible ? "Eligible" : "Closed"}</dd>
-        </div>
+        {/* Sessions without DRS (2026 on, or a wet race where it never opened) have no DRS to show. */}
+        {hasDrs && (
+          <div>
+            <dt className="label">DRS</dt>
+            <dd className={tele?.drs ? "up" : ""}>{!tele ? dash : tele.drs ? "Open" : tele.drsEligible ? "Eligible" : "Closed"}</dd>
+          </div>
+        )}
         <div>
           <dt className="label">Last lap</dt>
           <dd className={`mono ${bestClass(row.lastLapStatus)}`}>{fmtLap(row.lastLap)}</dd>
