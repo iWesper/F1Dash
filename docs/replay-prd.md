@@ -48,7 +48,13 @@ video, for any race with positional data.
   timeline thumb pauses playback until it's released, so the thumb stays
   under the pointer.
 - Keyboard: space play/pause, ←/→ ±5 s, shift+←/→ ±1 lap, `[`/`]` speed,
-  F follow, `?` a list of these (also behind a button next to the speeds).
+  F follow, +/− zoom and 0 reset the map, `?` a list of these (also behind
+  a button next to the speeds). The last speed is remembered.
+- The header's lap counter is a lap picker (a native select over the
+  counter), so touch screens can jump to a lap too.
+- A car that never started reads "DNS" / "Did not start", not a lap-1
+  retirement. Sessions with no DRS (2026 on, or DRS never enabled) hide
+  the DRS readout.
 - Race / Sprint switch in the header on weekends where both are baked.
 - Red flags: shaded on the timeline, a "Skip to restart" action while one is
   active. Time stays linear.

@@ -443,3 +443,6 @@
   .rp-tv__tower { border-top: none; border-right: 1px solid var(--line); overflow-y: auto; }
   .rp-table--compact thead { display: none; }
 }
+
+/* The replay runs edge to edge; let the site bar's content match it so both share one left edge on wide screens. */
+body:has(.rp) .nav__bar { max-width: none; }

@@ -152,9 +152,7 @@ export function TimingTable({ frame, focus, onFocus, density = "tower", classNam
                 </td>
               )}
               {cols.has("tyre") && (
-                <td>
-                  <Tyre compound={r.compound} age={r.tyreAge} />
-                </td>
+                <td>{!r.dns && <Tyre compound={r.compound} age={r.tyreAge} />}</td>
               )}
               {cols.has("pits") && <td className="mono num rp-table__faint rp-col-pits">{r.pits}</td>}
             </tr>
