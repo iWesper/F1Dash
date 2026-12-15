@@ -4,7 +4,7 @@
 import { useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { useQuery } from "@tanstack/react-query";
-import { FaTrophy } from "react-icons/fa6";
+import { FaPlay, FaTrophy } from "react-icons/fa6";
 import { fetchWinners } from "../../api/f1";
 import { useDocumentTitle } from "../../hooks/useNow";
 import { replayPath, useReplayIndex } from "../../replay/catalog";
@@ -143,13 +143,13 @@ export default function ReplayIndex() {
                   <Winner season={season} round={round} enabled={showResults && Boolean(race)} />
                   <div className="replay-card__actions">
                     {sprint && (
-                      <Link className="btn" to={replayPath(sprint)} viewTransition>
-                        Sprint
+                      <Link className="btn" to={replayPath(sprint)} viewTransition aria-label={`Replay the ${info.raceName} sprint`}>
+                        <FaPlay aria-hidden="true" /> Sprint
                       </Link>
                     )}
                     {race && (
-                      <Link className="btn" to={replayPath(race)} viewTransition>
-                        Replay race
+                      <Link className="btn" to={replayPath(race)} viewTransition aria-label={`Replay the ${info.raceName}`}>
+                        <FaPlay aria-hidden="true" /> Race
                       </Link>
                     )}
                   </div>

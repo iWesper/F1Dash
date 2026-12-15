@@ -138,7 +138,7 @@ function RaceCard({
                 viewTransition
                 aria-label={`Replay the ${race.raceName} sprint`}
               >
-                Sprint
+                <FaPlay aria-hidden="true" /> Sprint
               </Link>
             )}
             {replay.race && (
@@ -148,7 +148,7 @@ function RaceCard({
                 viewTransition
                 aria-label={`Replay the ${race.raceName}`}
               >
-                <FaPlay aria-hidden="true" /> Replay
+                <FaPlay aria-hidden="true" /> {replay.sprint ? "Race" : "Replay"}
               </Link>
             )}
           </div>

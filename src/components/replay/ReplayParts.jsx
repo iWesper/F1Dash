@@ -220,10 +220,20 @@ const COMPASS = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"];
 export function Weather({ w }) {
   if (!w) return null;
   const dir = w.windDir != null ? ` ${COMPASS[Math.round(w.windDir / 45) % 8]}` : "";
+  // Each reading stays on one line; the row breaks only between readings.
+  const items = [
+    `Air ${w.air.toFixed(0)}°`,
+    `Track ${w.track.toFixed(0)}°`,
+    w.rain ? <span className="rp-weather__rain">Rain</span> : "Dry",
+    `Wind ${w.wind.toFixed(1)} m/s${dir}`,
+  ];
   return (
     <p className="rp-weather mono">
-      Air {w.air.toFixed(0)}° · Track {w.track.toFixed(0)}° · {w.rain ? <span className="rp-weather__rain">Rain</span> : "Dry"} · Wind {w.wind.toFixed(1)} m/s
-      {dir}
+      {items.map((item, i) => (
+        <span key={i} className="rp-weather__item">
+          {item}
+        </span>
+      ))}
     </p>
   );
 }

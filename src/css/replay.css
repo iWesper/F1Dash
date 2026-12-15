@@ -221,7 +221,9 @@
 .rp-rc__msg--yellow, .rp-rc__msg--double-yellow { color: var(--yellow); }
 .rp-rc__msg--red { color: var(--red-hover); }
 .rp-rc__msg--green, .rp-rc__msg--clear { color: var(--green); }
-.rp-weather { font-size: var(--fs-xs); color: var(--text-faint); margin-top: 4px; }
+.rp-weather { display: flex; flex-wrap: wrap; column-gap: 0.6em; font-size: var(--fs-xs); color: var(--text-faint); margin-top: 4px; }
+.rp-weather__item { white-space: nowrap; }
+.rp-weather__item:not(:last-child)::after { content: "·"; margin-left: 0.6em; }
 .rp-weather__rain { color: var(--rain); }
 
 /* ---- Track canvas and elevation profile -------------------- */
