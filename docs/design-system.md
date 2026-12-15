@@ -63,6 +63,7 @@ Rule: motion has to explain a change. Anything triggered constantly gets none.
 | Toast, mobile menu | Slide + fade from the edge they belong to; exit faster than entry | Standard for things that appear |
 | Calendar "show completed" | Height opens | Stops the page jumping |
 | Map | Fly-in, line draws, marker laps | The one showpiece |
+| Dashboard replay preview | Cars run the first laps on a loop; pauses off-screen, with a pause button | Cars moving is the data, not decoration |
 | Countdown, search, hover, keyboard nav | **None** | Repeated constantly; motion would read as lag |
 
 - Curves: `--ease-out` for entering/leaving, `--ease-in-out` for moving on
@@ -72,7 +73,10 @@ Rule: motion has to explain a change. Anything triggered constantly gets none.
   the constants in `src/motion.js`. Only animate `transform` and `opacity`.
 - Reduced motion: movement is removed, opacity/colour feedback stays
   (`MotionConfig reducedMotion="user"`, plus the media query in `styles.css`).
-  The map skips the flight and the lap.
+  The map skips the flight and the lap. The dashboard replay preview starts
+  paused on a still frame; its play button is the reader's choice.
+- Anything that moves on its own for more than five seconds has a visible
+  pause control (WCAG 2.2.2).
 
 ## Icon
 

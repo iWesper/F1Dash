@@ -48,7 +48,7 @@ export default function LastRace({ lead = false }) {
         </div>
         {replay && (
           <Link
-            className={`btn ${lead ? "btn--primary" : "btn--sm"}`}
+            className={`btn ${lead ? "" : "btn--sm"}`}
             to={replayPath(replay)}
             viewTransition
             aria-label={`Replay the ${data.race.raceName}`}

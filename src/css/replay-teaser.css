@@ -1,8 +1,8 @@
 /* ---- Replay teaser: the dashboard stage's autoplaying preview ---- */
 .rt { container-type: inline-size; width: 100%; }
-.rt__stage { position: relative; width: 100%; aspect-ratio: 16 / 10; overflow: hidden; background: var(--surface-1); }
+.rt__stage { position: relative; width: 100%; aspect-ratio: 16 / 9; overflow: hidden; background: var(--surface-1); }
 @container (max-width: 599px) {
-  .rt__stage { aspect-ratio: 4 / 3; }
+  .rt__stage { aspect-ratio: 1 / 1; }
 }
 .rt__stage-hit { position: absolute; inset: 0; cursor: pointer; display: grid; place-items: center; }
 .rt__outline { width: 80%; height: 80%; }

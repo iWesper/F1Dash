@@ -91,14 +91,18 @@ This is the single most common source of mistakes here.
   `/replay` (index), `/replay/:season/:round/:kind?`, and a `*` 404.
 - `src/components/` — pages and panels. `Dashboard.jsx` picks a layout from
   the race-week phase (`racePhase` in `utils/race.js`: buildup, weekend,
-  result, offseason; preview any with `?phase=`). The grid is two mirrored
-  rows (lead 4 | map 8, then standings 8 | rail 4); small panels go in the
-  rail at their natural height rather than being stretched, and nothing
-  scrolls inside a panel. It composes `SeasonStrip`,
-  `RaceHero` / `CircuitPanel` / `WeatherStrip` (`NextRace.jsx`), `LastRace`,
-  `StandingsBox` (timing tower + `TitleFight` chart) and `Paddock`
-  (news/videos). `Search.jsx` is the "/" palette; `Prefs.jsx` holds the
-  your-time / track-time preference.
+  result, offseason; preview any with `?phase=`); `docs/dashboard-prd.md`
+  has the layout and the reasons. Under the slim `SeasonStrip`, two
+  mirrored rows: lead 5 | stage 7, then standings 8 | rail 4. The lead is
+  what matters now (`RaceHero` with the weather folded in, the `LastRace`
+  result, or the champions); the stage is that race's circuit, playing a
+  `ReplayTeaser` of the latest race there, or the street map when there's
+  no replay. The rail holds `LastRace` or a compact next race, then
+  `LatestReplays`. Small panels sit at their natural height, and nothing
+  scrolls inside a panel. `StandingsBox` (timing tower + `TitleFight`
+  chart) and `Paddock` (news/videos) complete it; `Footer` credits the
+  data on every page but a replay session. `Search.jsx` is the "/"
+  palette; `Prefs.jsx` holds the your-time / track-time preference.
 - `auth.jsx` exports `Auth` as a **named** export (sign in / sign up / reset
   modes); it's lazy-imported in `App.jsx` via `.then(m => ({ default: m.Auth }))`.
 - `src/config/firebase.js` — Firebase init. Config is hardcoded except the API
@@ -236,7 +240,12 @@ that bundled every flag in the world. Lessons now baked in — please preserve:
   `config/firebase.js`) — only Auth ships in the initial chunk. Keep them lazy.
 - **Keep route components lazy** in `App.jsx`.
 - **MapLibre (~300 KB gzipped plus its worker) is imported inside
-  `RaceMap`** only when the panel scrolls into view. Keep it lazy. Stay on
+  `RaceMap`** only when the panel scrolls into view. Keep it lazy. The
+  dashboard only shows the map when the stage has no replay to play.
+- **The dashboard's `ReplayTeaser` is its own lazy chunk** and fetches the
+  positions file only when the browser is idle and the stage is near the
+  viewport (never with Save-Data). It shares the replay page's query keys,
+  so opening the replay reuses the download. Stay on
   maplibre-gl 6+ (5.x has a critical advisory).
 - **Motion features load through `LazyMotion`** (`src/motion-features.js`);
   use `m.*`, never the full `motion.*` components.

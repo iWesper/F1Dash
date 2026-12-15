@@ -4,13 +4,14 @@
   width: 100%;
   max-width: var(--page-max);
   margin: 0 auto;
-  padding: var(--sp-5) var(--gutter) var(--sp-6);
-  border-top: 1px solid var(--line);
+  padding: 0 var(--gutter) var(--sp-6);
   font-size: var(--fs-xs);
   color: var(--text-dim);
   line-height: 1.6;
 }
 .footer p { margin: 0; }
+/* The rule sits on the first line so it spans the content, not the gutters. */
+.footer p:first-child { padding-top: var(--sp-5); border-top: 1px solid var(--line); }
 .footer p + p { margin-top: var(--sp-2); }
 .footer a { color: var(--text-dim); text-decoration: underline; }
 .footer a:hover { color: var(--text); }

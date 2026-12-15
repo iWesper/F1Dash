@@ -6,6 +6,7 @@ import {
   fetchDriverStandings,
   fetchLastRace,
   fetchNextRace,
+  fetchSeasonWinners,
 } from "../api/f1";
 import { useReplayIndex } from "../replay/catalog";
 import { racePhase, raceStart } from "../utils/race";
@@ -26,9 +27,18 @@ function SeasonReview({ race }) {
   const standings = useQuery({ queryKey: ["standings", "drivers"], queryFn: fetchDriverStandings });
   // Same key as the Teams tab, so the standings panel reuses this request.
   const teams = useQuery({ queryKey: ["standings", "teams"], queryFn: fetchConstructorStandings });
+  const winners = useQuery({ queryKey: ["seasonWinners"], queryFn: fetchSeasonWinners });
   const replays = useReplayIndex();
   const champion = standings.data?.rows[0];
   const constructor = teams.data?.rows[0];
+  // The season in three numbers, from data the strip and standings already load.
+  const won = Object.values(winners.data ?? {});
+  const replayed = replays.sessions.filter((s) => s.season === Number(race.season) && s.kind === "race").length;
+  const stats = [
+    ["Races", won.length],
+    ["Different winners", new Set(won.map((d) => d.driverId)).size],
+    ...(replayed ? [["Replays", replayed]] : []),
+  ];
   return (
     <section className="panel panel--lead hero" aria-labelledby="hero-title">
       <p className="hero__kicker mono">{race.season} season complete</p>
@@ -53,6 +63,16 @@ function SeasonReview({ race }) {
           <strong>{constructor.Constructor.name}</strong> won the constructors' title with{" "}
           <strong className="mono">{constructor.points}</strong> points.
         </p>
+      )}
+      {won.length > 0 && (
+        <dl className="hero__stats">
+          {stats.map(([label, value]) => (
+            <div key={label}>
+              <dt className="label">{label}</dt>
+              <dd className="mono">{value}</dd>
+            </div>
+          ))}
+        </dl>
       )}
       {replays.sessions.length > 0 && (
         <div>

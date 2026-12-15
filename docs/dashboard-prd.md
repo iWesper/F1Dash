@@ -54,8 +54,8 @@ numbers dropped from the bar. The detail line underneath stays.
 | Phase | Lead |
 | --- | --- |
 | buildup, weekend | Next race: name, countdown, schedule, then race-day weather inside the same panel. No forecast yet is one hint line, not an empty state. |
-| result | Last race: podium and "Watch the replay" as the primary action when it's baked. |
-| offseason | Drivers' and constructors' champions, and a link to every replay. |
+| result | Last race: podium and a replay link. The stage beside it carries the red "Watch the replay", so the screen has one primary action. |
+| offseason | Drivers' and constructors' champions, the season in numbers (races, different winners, replays), and a link to every replay. |
 
 ### Stage (the circuit the lead is about)
 
@@ -65,8 +65,8 @@ buildup and weekend, the last race's in result and offseason.
 - When a replay exists at that circuit, the stage plays it: the latest race
   there (last year's for an upcoming race, the race itself once it's baked).
   Cars run laps 1–3 at 8× on a loop, in 3D when the track has elevation. No
-  car labels, a lap counter, a pause button, and "Watch the replay" linking to
-  the full replay. Circuit facts (length, first Grand Prix, past winners) sit
+  car labels or overtake rings, a lap counter with the race it's playing, a
+  pause button, and "Watch the replay" linking to the full replay. Circuit facts (length, first Grand Prix, past winners) sit
   under it.
 - Otherwise the stage is the street map, as before.
 

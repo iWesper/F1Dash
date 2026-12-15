@@ -381,6 +381,9 @@
 .hero__live--done { font-size: var(--fs-base); font-weight: 400; color: var(--text-dim); display: block; }
 /* In a tall panel the closing hint sinks to the bottom. */
 .hero > .hint:last-child { margin-top: auto; }
+.hero__stats { display: flex; flex-wrap: wrap; gap: var(--sp-3) var(--sp-6); margin: 0; }
+.hero__stats div { display: flex; flex-direction: column; gap: var(--sp-1); }
+.hero__stats dd { margin: 0; font-size: var(--fs-lg); font-weight: 600; color: var(--text); }
 .hero__live--done strong { color: var(--text); }
 .live-dot {
   width: 10px;

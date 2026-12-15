@@ -178,8 +178,8 @@ function CircuitMap({ race, circuits, feature }) {
   );
 }
 
-/** Circuit name, what the stage is playing, length, first GP and past winners. */
-function CircuitFacts({ race, title, feature, circuits, playing }) {
+/** Circuit name, length, first GP and past winners. */
+function CircuitFacts({ race, title, feature, circuits }) {
   const winners = useQuery({
     queryKey: ["circuitWinners", race.Circuit.circuitId],
     queryFn: ({ signal }) => fetchCircuitWinners(race.Circuit.circuitId, 5, { signal }),
@@ -194,11 +194,6 @@ function CircuitFacts({ race, title, feature, circuits, playing }) {
         <h2 className="panel__title" id="circuit-title">
           {title ?? race.Circuit.circuitName}
         </h2>
-        {playing && (
-          <p className="panel__meta">
-            Playing the <span className="mono">{playing.season}</span> race
-          </p>
-        )}
       </div>
       <dl className="circuit__facts mono">
         {length && (
@@ -280,7 +275,6 @@ export function CircuitStage({ race, title }) {
         title={title}
         feature={feature}
         circuits={circuits}
-        playing={session}
       />
     </section>
   );
