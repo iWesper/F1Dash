@@ -1,3 +1,4 @@
+import { Suspense, lazy } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { FaCheck } from "react-icons/fa6";
 import { fetchCircuitWinners } from "../api/f1";
@@ -16,9 +17,14 @@ import {
 import { Flag, countryToCode } from "../utils/flags";
 import { CIRCUIT_TZ } from "../data/timezones";
 import { useNow } from "../hooks/useNow";
+import { useReplayIndex } from "../replay/catalog";
 import { TimeToggle, useRaceTime } from "./Prefs";
 import RaceMap from "./RaceMap";
-import { QueryError, Skeleton, State } from "./State";
+import { MissingKeyError } from "../api/http";
+import { Skeleton } from "./State";
+
+// The preview owns its own chunk, so the dashboard shell stays small.
+const ReplayTeaser = lazy(() => import("./replay/ReplayTeaser"));
 
 const FORECAST_WINDOW_DAYS = 14;
 
@@ -60,10 +66,11 @@ function Countdown({ target, label, now }) {
 }
 
 /**
+ * `children` render at the foot of the panel (the race-day weather).
  * `phase` changes the emphasis: during a race weekend the countdown targets
  * the next session; otherwise it targets lights out.
  */
-export function RaceHero({ race, phase, compact = false }) {
+export function RaceHero({ race, phase, compact = false, children = null }) {
   const now = useNow(1000);
   const t = useRaceTime(race.Circuit.circuitId);
   const sessions = getSessions(race);
@@ -139,87 +146,156 @@ export function RaceHero({ race, phase, compact = false }) {
           {t.mode === "track" ? "at the track" : "your time"}
         </p>
       )}
+      {children}
     </section>
   );
 }
 
-// ---- Circuit: live map, facts, past winners ---------------------------------
+// ---- Circuit: stage (replay or map) and facts -------------------------------
 
-export function CircuitPanel({ race }) {
+const TEASER_ASPECT = "16 / 10";
+
+function useCircuit(race) {
   const circuits = useQuery({
     queryKey: ["circuits"],
     queryFn: loadCircuits,
     staleTime: Infinity,
     gcTime: Infinity,
   });
+  return { circuits, feature: findCircuit(circuits.data, race.Circuit) };
+}
+
+/** Street map of the venue; without the layout file it still marks the spot. */
+function CircuitMap({ race, circuits, feature }) {
+  return (
+    <div className="circuit__map">
+      {circuits.isPending ? (
+        <Skeleton height="100%" radius={0} />
+      ) : (
+        <RaceMap circuit={race.Circuit} feature={feature} />
+      )}
+    </div>
+  );
+}
+
+/** Circuit name, what the stage is playing, length, first GP and past winners. */
+function CircuitFacts({ race, title, feature, circuits, playing }) {
   const winners = useQuery({
     queryKey: ["circuitWinners", race.Circuit.circuitId],
     queryFn: ({ signal }) => fetchCircuitWinners(race.Circuit.circuitId, 5, { signal }),
     staleTime: 60 * 60 * 1000,
   });
-  const feature = findCircuit(circuits.data, race.Circuit);
   const length = circuitLengthKm(feature);
   const history = (winners.data ?? []).filter((w) => w.season !== race.season).slice(0, 4);
 
   return (
-    <section className="panel panel--flush circuit" aria-labelledby="circuit-title">
-      <div className="circuit__map">
-        {circuits.isPending ? (
-          <Skeleton height="100%" radius={0} />
-        ) : (
-          // Without the layout file the map still loads and marks the venue.
-          <RaceMap circuit={race.Circuit} feature={feature} />
-        )}
-      </div>
-      <div className="circuit__body">
+    <div className="circuit__body">
+      <div>
         <h2 className="panel__title" id="circuit-title">
-          {race.Circuit.circuitName}
+          {title ?? race.Circuit.circuitName}
         </h2>
-        <dl className="circuit__facts mono">
-          {length && (
-            <div>
-              <dt>Length</dt>
-              <dd>{length} km</dd>
-            </div>
-          )}
-          {feature?.properties.firstgp && (
-            <div>
-              <dt>First GP</dt>
-              <dd>{feature.properties.firstgp}</dd>
-            </div>
-          )}
-          {!feature && !circuits.isPending && (
-            <div>
-              <dt>Layout</dt>
-              <dd>Not in our data yet</dd>
-            </div>
-          )}
-        </dl>
-        {winners.isPending ? (
-          <Skeleton height={16} width="80%" />
-        ) : history.length > 0 ? (
-          <p className="circuit__winners">
-            <span className="label">Past winners</span>
-            {history.map((h) => (
-              <span key={h.season}>
-                <span className="mono">{h.season}</span> {h.driver.familyName}
-              </span>
-            ))}
+        {playing && (
+          <p className="panel__meta">
+            Playing the <span className="mono">{playing.season}</span> race
           </p>
-        ) : winners.isError ? null : (
-          <p className="hint">First race at this circuit.</p>
         )}
       </div>
+      <dl className="circuit__facts mono">
+        {length && (
+          <div>
+            <dt>Length</dt>
+            <dd>{length} km</dd>
+          </div>
+        )}
+        {feature?.properties.firstgp && (
+          <div>
+            <dt>First GP</dt>
+            <dd>{feature.properties.firstgp}</dd>
+          </div>
+        )}
+        {!feature && !circuits.isPending && (
+          <div>
+            <dt>Layout</dt>
+            <dd>Not in our data yet</dd>
+          </div>
+        )}
+      </dl>
+      {winners.isPending ? (
+        <Skeleton height={16} width="80%" />
+      ) : history.length > 0 ? (
+        <p className="circuit__winners">
+          <span className="label">Past winners</span>
+          {history.map((h) => (
+            <span key={h.season}>
+              <span className="mono">{h.season}</span> {h.driver.familyName}
+            </span>
+          ))}
+        </p>
+      ) : winners.isError ? null : (
+        <p className="hint">First race at this circuit.</p>
+      )}
+    </div>
+  );
+}
+
+/**
+ * The replay to play for a race: the race's own once it's baked, otherwise
+ * the newest earlier race at the same circuit.
+ */
+function pickReplay(sessions, race) {
+  const here = sessions.filter(
+    (s) => s.kind === "race" && s.circuit === race.Circuit.circuitName,
+  );
+  const own = here.find((s) => s.season === Number(race.season) && s.round === Number(race.round));
+  if (own) return own;
+  const start = raceStart(race);
+  return here
+    .filter((s) => new Date(s.lightsOut) < start)
+    .sort((a, b) => new Date(b.lightsOut) - new Date(a.lightsOut))[0];
+}
+
+/**
+ * The panel beside the lead: a looping replay preview of the circuit with its
+ * facts underneath, or the street map when no replay exists (or the index
+ * hasn't loaded: the map never waits on it).
+ */
+export function CircuitStage({ race, title }) {
+  const index = useReplayIndex();
+  const { circuits, feature } = useCircuit(race);
+  const session = index.isSuccess ? pickReplay(index.sessions, race) : undefined;
+
+  return (
+    <section className="panel panel--flush circuit" aria-labelledby="circuit-title">
+      {session ? (
+        <Suspense
+          fallback={<Skeleton height="auto" radius={0} style={{ aspectRatio: TEASER_ASPECT }} />}
+        >
+          <ReplayTeaser session={session} />
+        </Suspense>
+      ) : (
+        <CircuitMap race={race} circuits={circuits} feature={feature} />
+      )}
+      <CircuitFacts
+        race={race}
+        title={title}
+        feature={feature}
+        circuits={circuits}
+        playing={session}
+      />
     </section>
   );
 }
 
-// ---- Race-day weather, hour by hour -----------------------------------------
+// ---- Race-day weather, hour by hour (inside the next-race panel) -----------------------------------------
 
 /** Blue that deepens with the chance of rain; flat grey when dry. */
 const rainFill = (chance) =>
   chance < 15 ? "var(--surface-3)" : `color-mix(in oklab, var(--rain) ${Math.min(100, 25 + chance)}%, var(--surface-3))`;
 
+/**
+ * Sits inside the next-race panel. While there is nothing to show (forecast
+ * not open, not configured, or failed) it is a single quiet line.
+ */
 export function WeatherStrip({ race, now }) {
   const { lat, long: lng } = race.Circuit.Location;
   const zone = CIRCUIT_TZ[race.Circuit.circuitId];
@@ -236,68 +312,67 @@ export function WeatherStrip({ race, now }) {
     staleTime: 60 * 60 * 1000,
   });
 
-  let body;
+  // Past the race there is nothing to forecast.
+  if (daysOut <= -0.5) return null;
   if (!open) {
-    body = (
-      <State kind="empty" title="Forecast not open yet" compact>
+    return (
+      <p className="hint">
         Race-day weather appears about {FORECAST_WINDOW_DAYS} days out,{" "}
         {relativeTime(new Date(start.getTime() - FORECAST_WINDOW_DAYS * 86400000), now)}.
-      </State>
+      </p>
     );
-  } else if (forecast.isPending) {
-    body = (
-      <div role="status">
+  }
+  if (forecast.isPending) {
+    return (
+      <div className="weather" role="status">
         <span className="visually-hidden">Loading the forecast</span>
         <Skeleton height={112} />
       </div>
     );
-  } else if (forecast.isError) {
-    body = <QueryError what="Forecast" error={forecast.error} onRetry={forecast.refetch} compact />;
-  } else {
-    // Six hours around lights out, in the circuit's own time. Without a
-    // known timezone we can't place the race, so show the afternoon.
-    const raceHour = zone ? hourIn(start, zone) : null;
-    const first = Math.max(0, Math.min(18, (raceHour ?? 14) - 2));
-    const hours = forecast.data.filter((h) => h.hour >= first && h.hour < first + 6);
-    const inRace = (h) => raceHour !== null && (h.hour === raceHour || h.hour === raceHour + 1);
-    const raceHours = hours.filter(inRace);
-    const peak = Math.max(...(raceHours.length ? raceHours : hours).map((h) => h.rainChance));
-
-    body = (
-      <>
-        <p className="weather__summary">
-          {peak >= 50 ? "Rain likely" : peak >= 20 ? "Some risk of rain" : "Looks dry"} for the
-          race: up to <strong className="mono">{peak}%</strong> chance.
-        </p>
-        <ol className="weather__hours">
-          {hours.map((h) => (
-            <li key={h.hour} className={inRace(h) ? "is-race" : ""}>
-              <span className="mono weather__time">{String(h.hour).padStart(2, "0")}:00</span>
-              <span className="weather__bar" style={{ background: rainFill(h.rainChance) }}>
-                <span className="mono">{h.rainChance}%</span>
-              </span>
-              <span className="mono weather__temp">{Math.round(h.tempC)}°</span>
-              <span className="mono weather__wind">{Math.round(h.windKmph)}</span>
-              {inRace(h) && <span className="visually-hidden">(during the race)</span>}
-            </li>
-          ))}
-        </ol>
-        <p className="hint">
-          Track time{raceHour !== null ? ", race window outlined" : ""}. Bars: chance of rain.
-          Below: °C and wind in km/h.
-        </p>
-      </>
+  }
+  if (forecast.isError) {
+    return (
+      <p className="hint">
+        {forecast.error instanceof MissingKeyError
+          ? "The race-day forecast isn't configured on this deployment."
+          : "The race-day forecast couldn't load right now."}
+      </p>
     );
   }
 
+  // Six hours around lights out, in the circuit's own time. Without a
+  // known timezone we can't place the race, so show the afternoon.
+  const raceHour = zone ? hourIn(start, zone) : null;
+  const first = Math.max(0, Math.min(18, (raceHour ?? 14) - 2));
+  const hours = forecast.data.filter((h) => h.hour >= first && h.hour < first + 6);
+  const inRace = (h) => raceHour !== null && (h.hour === raceHour || h.hour === raceHour + 1);
+  const raceHours = hours.filter(inRace);
+  const peak = Math.max(...(raceHours.length ? raceHours : hours).map((h) => h.rainChance));
+
   return (
-    <section className="panel weather" aria-labelledby="weather-title">
-      <header className="panel__head">
-        <h2 className="panel__title" id="weather-title">
-          Race-day weather
-        </h2>
-      </header>
-      {body}
-    </section>
+    <div className="weather">
+      <h3 className="weather__title">Race-day weather</h3>
+      <p className="weather__summary">
+        {peak >= 50 ? "Rain likely" : peak >= 20 ? "Some risk of rain" : "Looks dry"} for the race:
+        up to <strong className="mono">{peak}%</strong> chance.
+      </p>
+      <ol className="weather__hours">
+        {hours.map((h) => (
+          <li key={h.hour} className={inRace(h) ? "is-race" : ""}>
+            <span className="mono weather__time">{String(h.hour).padStart(2, "0")}:00</span>
+            <span className="weather__bar" style={{ background: rainFill(h.rainChance) }}>
+              <span className="mono">{h.rainChance}%</span>
+            </span>
+            <span className="mono weather__temp">{Math.round(h.tempC)}°</span>
+            <span className="mono weather__wind">{Math.round(h.windKmph)}</span>
+            {inRace(h) && <span className="visually-hidden">(during the race)</span>}
+          </li>
+        ))}
+      </ol>
+      <p className="hint">
+        Track time{raceHour !== null ? ", race window outlined" : ""}. Bars: chance of rain.
+        Below: °C and wind in km/h.
+      </p>
+    </div>
   );
 }

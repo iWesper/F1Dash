@@ -22,6 +22,7 @@ export default function LastRace({ lead = false }) {
     queryKey: ["lastRace"],
     queryFn: fetchLastRace,
   });
+  const Title = lead ? "h1" : "h2";
   const replays = useReplayIndex();
   const replay = data ? replays.find(data.race.season, data.race.round).race : undefined;
   // Finished in the last two days but not processed yet.
@@ -35,9 +36,10 @@ export default function LastRace({ lead = false }) {
     <section className={`panel ${lead ? "panel--lead" : ""}`} aria-labelledby="lastrace-title">
       <header className="panel__head">
         <div>
-          <h2 className="panel__title" id="lastrace-title">
+          {/* As the lead panel it is the page's main heading. */}
+          <Title className="panel__title" id="lastrace-title">
             {lead ? "Race result" : "Last race"}
-          </h2>
+          </Title>
           {data && (
             <p className="panel__meta">
               R{data.race.round} · {data.race.raceName}
@@ -46,12 +48,12 @@ export default function LastRace({ lead = false }) {
         </div>
         {replay && (
           <Link
-            className="btn btn--sm"
+            className={`btn ${lead ? "btn--primary" : "btn--sm"}`}
             to={replayPath(replay)}
             viewTransition
             aria-label={`Replay the ${data.race.raceName}`}
           >
-            <FaPlay aria-hidden="true" /> Replay
+            <FaPlay aria-hidden="true" /> {lead ? "Watch the replay" : "Replay"}
           </Link>
         )}
         {replaySoon && <span className="panel__note">Replay within a day</span>}
