@@ -188,6 +188,12 @@ CC BY-NC-SA 4.0) is far too slow and heavy to call from the browser
   it, the passed car not about to retire, and the passed car moving at
   70%+ of the passer's speed (that last check catches pit-lane swaps the
   pit times miss, and stricken cars). Roughly half the log survives.
+- DRS zones: OpenF1 doesn't publish them, so the bake finds them while
+  writing telemetry: it splits the lap into 10 m stretches, counts how
+  often cars there had DRS open (`drs` 10/12/14), and keeps stretches at
+  25%+ of the busiest one's share (`drsZones` in `derive.js`). Stored as
+  outline index pairs in `track.drsZones` (null without telemetry, empty
+  when DRS stayed off, e.g. a wet race or 2026 on).
 - Elevation: OpenF1's `z` is altitude in decimetres (checked against real
   relief: Monaco ~42 m, Silverstone ~11 m) with zero dropouts. Its zero is
   arbitrary per circuit (Yas Marina reads below it), so the UI shows only

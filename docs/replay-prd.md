@@ -173,7 +173,9 @@ driver for telemetry.
    count in the Timing view and the driver panel, marks on the timeline
    and a ring on the map), tyre strategy chart (done: Timing and Broadcast
    views, laps driven so far only, used sets outlined), rain bands on the
-   timeline (done: a blue strip from the weather's rainfall samples), DRS zones (up to 2025; the 2026 rules removed DRS) and speed
+   timeline (done: a blue strip from the weather's rainfall samples),
+   DRS zones (done: found where cars opened DRS, drawn on the map; none
+   for wet races or under the 2026 rules, which removed DRS) and speed
    traps.
 
 ### Layout
