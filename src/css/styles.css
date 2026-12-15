@@ -829,3 +829,9 @@
   .cal-toggle__chev { transition: none; }
   ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
 }
+
+/* Forced colours (Windows contrast themes) strip backgrounds and shadows: keep the selected state visible. */
+@media (forced-colors: active) {
+  .seg__btn.is-active { background: Highlight; color: HighlightText; forced-color-adjust: none; }
+  .seg__pill { background: Highlight; }
+}

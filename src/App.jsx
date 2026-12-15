@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, Suspense, lazy } from "react";
+import { useCallback, useEffect, useRef, useState, Suspense, lazy } from "react";
 import {
   createBrowserRouter,
   Outlet,
@@ -120,6 +120,38 @@ function Shell() {
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
   }, []);
+
+  // On navigation, move focus to the new page's heading so keyboard and
+  // screen-reader users start at the top of the new page.
+  const lastPath = useRef(pathname);
+  useEffect(() => {
+    // The initial page load must not move focus (compared by path, so a re-run of the effect doesn't count).
+    if (lastPath.current === pathname) return undefined;
+    lastPath.current = pathname;
+    // Pages are lazy and may render (or re-render) their heading after data loads, so keep
+    // watching for a few seconds: focus the heading, and again if it's replaced while focus is
+    // still on it. Fall back to <main> itself if no heading shows up.
+    const started = performance.now();
+    let frame = 0;
+    let focused = null;
+    const tryFocus = () => {
+      const timedOut = performance.now() - started >= 6000;
+      const active = document.activeElement;
+      // Stop once the user (or the page) has put focus somewhere else.
+      if (focused && active !== focused && active !== document.body) return;
+      if (!focused && active && active !== document.body && document.getElementById("main")?.contains(active)) return;
+      const el = document.querySelector("#main h1") ?? (timedOut ? document.getElementById("main") : null);
+      if (el && el !== focused) {
+        if (!el.hasAttribute("tabindex")) el.tabIndex = -1;
+        // ScrollRestoration handles scroll position, so don't scroll here.
+        el.focus({ preventScroll: true });
+        focused = el;
+      }
+      if (!timedOut) frame = requestAnimationFrame(tryFocus);
+    };
+    frame = requestAnimationFrame(tryFocus);
+    return () => cancelAnimationFrame(frame);
+  }, [pathname]);
 
   return (
     <AuthProvider>

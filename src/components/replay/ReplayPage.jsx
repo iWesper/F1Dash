@@ -215,8 +215,11 @@ function Replay({ manifest, positions, season, round, kind }) {
       if (document.querySelector("dialog[open]")) return; // the shortcut list or search is on top
       const tag = document.activeElement?.tagName;
       const dir = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
+      if (e.key === "Tab") clicked = null;
       if (e.key === " ") {
-        if (tag === "BUTTON" || tag === "A") return; // Space activates the focused control
+        // Space activates a control the keyboard reached; after a mouse click on it, it still plays and pauses.
+        // (:focus-visible can't tell: the key press itself turns it on.)
+        if (tag === "BUTTON" && document.activeElement !== clicked) return;
         e.preventDefault();
         clock.toggle();
       } else if (dir) {
@@ -231,8 +234,14 @@ function Replay({ manifest, positions, season, round, kind }) {
         setKeysOpen(true);
       }
     };
+    let clicked = null;
+    const onPointer = (e) => (clicked = e.target.closest?.("button") ?? null);
+    window.addEventListener("pointerdown", onPointer, true);
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("pointerdown", onPointer, true);
+      window.removeEventListener("keydown", onKey);
+    };
   }, [clock, model]);
 
   // Race control is announced while it can be followed (1–2×); faster, it'd be noise.

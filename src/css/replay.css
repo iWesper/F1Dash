@@ -446,3 +446,9 @@
 
 /* The replay runs edge to edge; let the site bar's content match it so both share one left edge on wide screens. */
 body:has(.rp) .nav__bar { max-width: none; }
+
+/* Forced colours: timeline, pedal bars, sector pips and strategy lanes are drawn in colour, so they keep their own palette; focus rows get a system-colour outline. */
+@media (forced-colors: active) {
+  .rp-scrub, .rp-sectors, .rp-bar__track, .rp-strat__lane { forced-color-adjust: none; }
+  .rp-table tr.is-focus .rp-table__driver, .rp-strat__row.is-focus .rp-strat__code { outline: 2px solid Highlight; outline-offset: -2px; }
+}

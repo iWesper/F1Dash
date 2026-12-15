@@ -373,10 +373,16 @@ export function TrackCanvas({
         ctx.lineWidth = focused ? 2 : 1;
         ctx.strokeStyle = focused ? colours.text : colours.bg;
         ctx.stroke();
-        if (labelled.has(d.number)) {
-          ctx.fillStyle = focused ? colours.text : colours.dim;
-          ctx.fillText(d.code, px + 9, py);
-        }
+      }
+      // Labels go on top of every dot, with a halo so they stay readable over the track.
+      for (const { d, px, py, focused } of cars) {
+        if (!labelled.has(d.number)) continue;
+        ctx.lineWidth = 3;
+        ctx.lineJoin = "round";
+        ctx.strokeStyle = colours.bg;
+        ctx.strokeText(d.code, px + 9, py);
+        ctx.fillStyle = focused ? colours.text : colours.dim;
+        ctx.fillText(d.code, px + 9, py);
       }
       canvas.cars = cars;
     };

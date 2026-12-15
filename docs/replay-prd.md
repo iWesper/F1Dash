@@ -49,7 +49,9 @@ video, for any race with positional data.
   under the pointer.
 - Keyboard: space play/pause, ←/→ ±5 s, shift+←/→ ±1 lap, `[`/`]` speed,
   F follow, +/− zoom and 0 reset the map, `?` a list of these (also behind
-  a button next to the speeds). The last speed is remembered.
+  a button next to the speeds). The last speed is remembered. After a
+  mouse click on a control, space still plays and pauses; it presses a
+  button only when the keyboard moved focus there.
 - The header's lap counter is a lap picker (a native select over the
   counter), so touch screens can jump to a lap too.
 - A car that never started reads "DNS" / "Did not start", not a lap-1
@@ -186,6 +188,10 @@ driver for telemetry.
   Safety car · Rain · HAM pit stop"); the slider's value text covers
   keyboards and screen readers. The playhead keeps a dark edge so it stays
   visible on the red-flag band.
+- Windows contrast themes (forced colours): the timeline, pedal bars,
+  sector pips and strategy lanes keep their own colours; selected toggles
+  use the system highlight and the focused driver gets an outline. Map
+  labels are drawn above every car, with a halo.
 - "Read race state" reads the current race state on demand (an icon button
   on phones, never hidden).
 - Race control messages go to a polite live region only at 1–2×.

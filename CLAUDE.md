@@ -77,7 +77,9 @@ This is the single most common source of mistakes here.
   (countdown, search, hover, keyboard) deliberately have none.
 - **Routing uses a data router** (`createBrowserRouter` in `App.jsx`), which
   is what makes `<Link viewTransition>` work. Add `viewTransition` to
-  internal links. Pages get `setAlert` through `withAlert()`.
+  internal links. Pages get `setAlert` through `withAlert()`. On
+  navigation the shell moves focus to the new page's `#main h1`, so every
+  page keeps its `<h1>` inside `<main id="main">`.
 
 ## Architecture
 
