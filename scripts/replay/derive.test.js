@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  drsZones,
   buildLapTable,
   clockStops,
   computeGaps,
@@ -310,5 +311,26 @@ describe("computeGaps", () => {
     expect(gaps.get(2)[10]).toBeCloseTo(1); // held while stopped
     expect(gaps.get(2)[14]).toBeCloseTo(1);
     expect(gaps.get(2)[18]).toBeCloseTo(1);
+  });
+});
+
+describe("drsZones", () => {
+  const lap = (openAt) => Array.from({ length: 100 }, (_, i) => ({ total: 50, open: openAt(i) ? 25 : 0 }));
+
+  it("finds stretches where the flap is open and merges short lifts", () => {
+    const bins = lap((i) => (i >= 10 && i < 30 && i !== 20) || (i >= 60 && i < 75));
+    expect(drsZones(bins)).toEqual([
+      [10, 29],
+      [60, 74],
+    ]);
+  });
+
+  it("keeps a zone that crosses the line in one piece", () => {
+    expect(drsZones(lap((i) => i >= 92 || i < 6))).toEqual([[92, 5]]);
+  });
+
+  it("ignores stray openings and sessions without DRS", () => {
+    expect(drsZones(lap((i) => i === 40 || i === 41))).toEqual([]);
+    expect(drsZones(lap(() => false))).toEqual([]);
   });
 });

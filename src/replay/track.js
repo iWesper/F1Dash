@@ -62,6 +62,15 @@ export function trackGeometry(manifest) {
      * differences are meaningful; absolute heights are never shown.
      */
     reliefM: (relief * quant) / 10,
+    /** DRS zones as runs of outline indices, wrapping past the line when needed. */
+    drsZones: (manifest.track.drsZones ?? []).map(([a, b]) => {
+      const idx = [];
+      for (let i = a; ; i = (i + 1) % outline.length) {
+        idx.push(i);
+        if (i === b || idx.length > outline.length) break;
+      }
+      return idx;
+    }),
   };
 }
 

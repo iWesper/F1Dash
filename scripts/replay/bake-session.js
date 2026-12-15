@@ -7,6 +7,7 @@ import {
   clockStops,
   computeGaps,
   driverProgress,
+  drsZones,
   endTimes,
   findLightsOut,
   findPeriods,
@@ -84,6 +85,21 @@ const pickReferenceLap = (lapTable, locationBy) => {
  * line on a straight (overtaking, a wet race) can pass for the pit lane.
  */
 const PIT_OFFSET_DM = 60;
+/** Stretch length when counting DRS use along the lap. */
+const DRS_BIN_DM = 100;
+
+/** Outline point at distance `s` along the loop (the last point at or before it). */
+const outlineIndexAt = (loop, s) => {
+  const target = Math.min(s, loop.length - 1e-6);
+  let lo = 0;
+  let hi = loop.n - 1;
+  while (lo < hi) {
+    const mid = (lo + hi + 1) >> 1;
+    if (loop.cum[mid] <= target) lo = mid;
+    else hi = mid - 1;
+  }
+  return lo;
+};
 // Car altitude is stored with the gaps' cadence (1 Hz) in 0.2 m steps: it
 // changes slowly, and finer steps cost ~4x the bytes for no visible gain.
 const Z_UNIT_DM = 2;
@@ -372,8 +388,10 @@ export const bakeSession = async (
     },
   );
 
-  // Telemetry, one file per driver, at OpenF1's native rate.
+  // Telemetry, one file per driver, at OpenF1's native rate. Along the way,
+  // count where on the lap cars had DRS open, to find the zones.
   const telemetryFiles = new Map();
+  const drsBins = Array.from({ length: Math.max(1, Math.ceil(loop.length / DRS_BIN_DM)) }, () => ({ open: 0, total: 0 }));
   if (telemetry) {
     log(`  telemetry for ${order.length} drivers`);
     for (const n of order) {
@@ -382,6 +400,21 @@ export const bakeSession = async (
         .filter((r) => r.ms >= 0 && r.ms <= endS * 1000)
         .sort((a, b) => a.ms - b.ms);
       if (!rows.length) continue;
+      const track = tracks.get(n);
+      let hint = -1;
+      for (const r of rows) {
+        const k = Math.round(r.ms / TICK_MS);
+        if (k >= ticks || !track.present[k]) continue;
+        const p = project(loop, track.x[k], track.y[k], hint, { maxDist: PIT_OFFSET_DM });
+        if (p.dist > PIT_OFFSET_DM) {
+          hint = -1;
+          continue;
+        }
+        hint = p.seg;
+        const bin = drsBins[Math.min(drsBins.length - 1, Math.floor(p.s / DRS_BIN_DM))];
+        bin.total++;
+        if ((r.drs ?? 0) >= 10) bin.open++; // 10, 12 and 14 mean open
+      }
       const col = (Ctor, f) => Ctor.from(rows, f);
       telemetryFiles.set(
         n,
@@ -454,6 +487,9 @@ export const bakeSession = async (
             pitLane: pitZ ? Array.from(pitZ, (z) => Math.round(z - zBase)) : null,
           }
         : null,
+      // DRS zones as [first, last] outline indices (last < first when a
+      // zone crosses the line). Null without telemetry; empty without DRS.
+      drsZones: telemetryFiles.size ? drsZones(drsBins).map(([a, b]) => [outlineIndexAt(loop, a * DRS_BIN_DM), outlineIndexAt(loop, (b + 1) * DRS_BIN_DM)]) : null,
       lengthM: Math.round(loop.length / 10),
       northUp: Boolean(fit),
       rotationDeg: round3((transform.theta * 180) / Math.PI),

@@ -83,6 +83,7 @@ export function TrackCanvas({
         ground: "--line",
         text: "--text",
         pass: "--green",
+        drs: "--green",
         dim: "--text-dim",
         bg: "--surface-1",
         font: "--font-mono",
@@ -255,6 +256,13 @@ export function TrackCanvas({
         g.lineWidth = width;
         g.stroke();
       };
+      // DRS zones: a thin line down the middle of the track where the flap may open.
+      for (const idx of geo.drsZones) {
+        line(idx.map((i) => P(geo.outline, geo.oz, i)));
+        g.strokeStyle = colours.drs;
+        g.lineWidth = 1.5 * k;
+        g.stroke();
+      }
       // Sector boundaries, quieter than the start/finish line.
       for (const i of geo.sectorEnds ?? []) if (i != null) bar(i, "dim", 1);
       bar(0, "text", 2);
@@ -409,7 +417,7 @@ export function TrackCanvas({
       <canvas
         ref={canvasRef}
         role="img"
-        aria-label={`Track map${is3d ? ` in 3D, height exaggerated ${geo.exaggeration} times` : ""}, showing every car. The timing table lists the same order.`}
+        aria-label={`Track map${is3d ? ` in 3D, height exaggerated ${geo.exaggeration} times` : ""}, showing every car${geo.drsZones.length ? ` and ${geo.drsZones.length} DRS zones` : ""}. The timing table lists the same order.`}
       />
       <div className="rp-track__tools">
         {onFollowChange && (
@@ -449,7 +457,10 @@ export function TrackCanvas({
           </>
         )}
       </div>
-      {is3d && <span className="rp-track__scale mono">Height ×{geo.exaggeration}</span>}
+      <span className="rp-track__scale">
+        {geo.drsZones.length > 0 && <span className="rp-track__drs">DRS zones</span>}
+        {is3d && <span className="mono">Height ×{geo.exaggeration}</span>}
+      </span>
     </div>
   );
 }

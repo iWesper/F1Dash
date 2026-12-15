@@ -388,3 +388,43 @@ export const computeGaps = (
     }
   }
 };
+
+/**
+ * DRS zones from where cars actually had the flap open. `bins` splits the
+ * lap into equal stretches, each with how many telemetry samples fell in
+ * it (`total`) and how many of those had DRS open (`open`). A stretch
+ * belongs to a zone when its open share is at least `minShare` of the
+ * busiest stretch's share; runs closer than `maxGap` bins merge, and runs
+ * shorter than `minLen` bins are dropped. The lap is a loop, so a zone
+ * may wrap past the line. Returns [[firstBin, lastBin], ...]; empty when
+ * nobody opened DRS (wet races, 2026 rules).
+ */
+export const drsZones = (bins, { minShare = 0.25, maxGap = 3, minLen = 8, minSamples = 20 } = {}) => {
+  const n = bins.length;
+  const share = bins.map((b) => (b.total >= minSamples ? b.open / b.total : 0));
+  const peak = Math.max(0, ...share);
+  if (peak < 0.05) return [];
+  const on = share.map((s) => s >= peak * minShare);
+
+  // Start scanning just after an "off" bin so a zone across the line stays whole.
+  const firstOff = on.indexOf(false);
+  if (firstOff < 0) return [];
+  const runs = [];
+  for (let c = 1; c <= n; c++) {
+    const i = (firstOff + c) % n;
+    if (!on[i]) continue;
+    const last = runs.at(-1);
+    const prev = (i - 1 + n) % n;
+    if (last && on[prev]) last.len++;
+    else runs.push({ start: i, len: 1 });
+  }
+  // Merge runs separated by short gaps (a sample-less stretch, a lift).
+  const merged = [];
+  for (const r of runs) {
+    const last = merged.at(-1);
+    const gap = last ? (r.start - (last.start + last.len) + n) % n : Infinity;
+    if (last && gap <= maxGap) last.len = (r.start - last.start + n) % n + r.len;
+    else merged.push({ ...r });
+  }
+  return merged.filter((r) => r.len >= minLen).map((r) => [r.start, (r.start + r.len - 1) % n]);
+};

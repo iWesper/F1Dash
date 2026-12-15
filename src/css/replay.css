@@ -199,7 +199,9 @@
 .rp-track__tools .seg { background: var(--surface-1); }
 .rp-track__tools .btn--sm { height: 28px; }
 .rp-track__turn { width: 28px; padding: 0; }
-.rp-track__scale { position: absolute; right: var(--sp-3); bottom: var(--sp-3); font-size: var(--fs-xs); color: var(--text-faint); pointer-events: none; }
+.rp-track__scale { position: absolute; right: var(--sp-3); bottom: var(--sp-3); display: flex; gap: var(--sp-3); align-items: center; font-size: var(--fs-xs); color: var(--text-faint); pointer-events: none; }
+.rp-track__drs { display: inline-flex; align-items: center; gap: 6px; }
+.rp-track__drs::before { content: ""; width: 12px; height: 2px; background: var(--green); }
 
 .rp-profile { margin: 0; display: flex; flex-direction: column; gap: var(--sp-1); }
 .rp-profile__cap { display: flex; justify-content: space-between; gap: var(--sp-3); font-size: var(--fs-xs); color: var(--text-faint); }
