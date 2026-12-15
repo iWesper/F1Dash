@@ -240,13 +240,13 @@ that bundled every flag in the world. Lessons now baked in — please preserve:
   `config/firebase.js`) — only Auth ships in the initial chunk. Keep them lazy.
 - **Keep route components lazy** in `App.jsx`.
 - **MapLibre (~300 KB gzipped plus its worker) is imported inside
-  `RaceMap`** only when the panel scrolls into view. Keep it lazy. The
-  dashboard only shows the map when the stage has no replay to play.
+  `RaceMap`** only when the panel scrolls into view. Keep it lazy. Stay on
+  maplibre-gl 6+ (5.x has a critical advisory). The dashboard only shows
+  the map when the stage has no replay to play.
 - **The dashboard's `ReplayTeaser` is its own lazy chunk** and fetches the
   positions file only when the browser is idle and the stage is near the
   viewport (never with Save-Data). It shares the replay page's query keys,
-  so opening the replay reuses the download. Stay on
-  maplibre-gl 6+ (5.x has a critical advisory).
+  so opening the replay reuses the download.
 - **Motion features load through `LazyMotion`** (`src/motion-features.js`);
   use `m.*`, never the full `motion.*` components.
 
