@@ -4,7 +4,7 @@ import { fmtClock } from "../../replay/model";
 
 /**
  * Play/pause, speed and a scrubber marked with lap ticks, neutralisation
- * bands and the focused driver's pit stops (above) and on-track passes
+ * bands, rain (a blue strip along the top) and the focused driver's pit stops (above) and on-track passes
  * (below: made in green, suffered in grey). Time on the slider is linear:
  * red-flag stoppages keep their real length and get a skip button instead.
  */
@@ -15,6 +15,7 @@ export function Timeline({ model, clock, state, frame, focus, compact = false })
   const pct = (t) => `${(t / end) * 100}%`;
   const red = manifest.periods.find((p) => p.type === "RED" && time >= p.start && time < p.end);
   const beforeStart = time < model.start - 1;
+  const raining = model.rain.some((r) => time >= r.start && time < r.end);
   const pits = (model.pitsBy.get(focus) ?? []).filter((p) => p.t <= end);
   const made = model.passesMade.get(focus) ?? [];
   const lost = model.passesLost.get(focus) ?? [];
@@ -38,6 +39,9 @@ export function Timeline({ model, clock, state, frame, focus, compact = false })
           {manifest.periods.map((p) => (
             <span key={`${p.type}${p.start}`} className={`rp-band rp-band--${p.type}`} style={{ left: pct(p.start), width: pct(p.end - p.start) }} />
           ))}
+          {model.rain.map((r) => (
+            <span key={`rain${r.start}`} className="rp-band rp-band--rain" style={{ left: pct(r.start), width: pct(r.end - r.start) }} />
+          ))}
           {lapTicks.map((l) => (
             <span key={l.lap} className={`rp-tick ${l.lap % 10 === 0 ? "rp-tick--major" : ""}`} style={{ left: pct(l.t) }} />
           ))}
@@ -60,7 +64,7 @@ export function Timeline({ model, clock, state, frame, focus, compact = false })
           value={time}
           onChange={(e) => clock.seek(Number(e.target.value))}
           aria-label="Race time"
-          aria-valuetext={`${frame.lap ? `Lap ${frame.lap} of ${frame.totalLaps}` : "Before the start"}, ${clockText}`}
+          aria-valuetext={`${frame.lap ? `Lap ${frame.lap} of ${frame.totalLaps}` : "Before the start"}, ${clockText}${raining ? ", raining" : ""}`}
         />
       </div>
       <span className="rp-timeline__readout mono">{clockText}</span>

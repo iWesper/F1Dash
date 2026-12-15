@@ -5,6 +5,7 @@ import {
   bestTimeline,
   catmullRom,
   classifyOvertakes,
+  rainPeriods,
   stintsUpTo,
   createModel,
   fmtClock,
@@ -424,5 +425,21 @@ describe("stintsUpTo", () => {
       { compound: "MEDIUM", from: 0, to: 18, used: false, current: false },
       { compound: "HARD", from: 18, to: 25, used: true, current: true },
     ]);
+  });
+});
+
+describe("rainPeriods", () => {
+  const w = (t, rain) => ({ t, rain });
+
+  it("covers each wet sample out to half the gap on either side and merges neighbours", () => {
+    const weather = [w(0, 0), w(60, 1), w(120, 1), w(180, 0), w(240, 1), w(300, 0)];
+    expect(rainPeriods(weather, 1000)).toEqual([
+      { start: 30, end: 150 },
+      { start: 210, end: 270 },
+    ]);
+  });
+
+  it("clamps to the session clock", () => {
+    expect(rainPeriods([w(0, 1), w(60, 1)], 70)).toEqual([{ start: 0, end: 70 }]);
   });
 });

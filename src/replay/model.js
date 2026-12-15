@@ -74,6 +74,27 @@ export function stintsUpTo(stints, lap) {
     }));
 }
 
+/**
+ * Spells of rain from the weather samples (about one a minute, `rain` 0/1).
+ * Each wet sample covers half the gap to its neighbours; touching spans
+ * merge. Returns [{ start, end }] in clock seconds, clamped to [0, end].
+ */
+export function rainPeriods(weather, end) {
+  const out = [];
+  for (let i = 0; i < weather.length; i++) {
+    if (!weather[i].rain) continue;
+    const t = weather[i].t;
+    const before = i > 0 ? (t - weather[i - 1].t) / 2 : 30;
+    const after = i < weather.length - 1 ? (weather[i + 1].t - t) / 2 : 30;
+    const start = Math.max(0, t - before);
+    const stop = Math.min(end, t + after);
+    const last = out.at(-1);
+    if (last && start <= last.end + 1e-6) last.end = Math.max(last.end, stop);
+    else if (stop > start) out.push({ start, end: stop });
+  }
+  return out;
+}
+
 export function bestTimeline(entries) {
   const sorted = [...entries].sort((a, b) => a.t - b.t);
   const overall = new Map();
@@ -270,6 +291,7 @@ export function createModel(manifest, positions) {
     startPos,
     sectorsAt,
     lastLapStatus,
+    rain: rainPeriods(manifest.weather ?? [], manifest.clock.end),
     overtakes,
     passesMade,
     passesLost,

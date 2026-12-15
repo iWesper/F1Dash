@@ -51,6 +51,7 @@
 .rp-band--SC { background: var(--yellow); }
 .rp-band--VSC { background: color-mix(in srgb, var(--yellow) 55%, transparent); }
 .rp-band--RED { background: var(--red); }
+.rp-band--rain { bottom: auto; height: 3px; background: var(--rain); }
 .rp-tick { position: absolute; top: 2px; bottom: 2px; width: 1px; background: var(--surface-1); }
 .rp-tick--major { top: -4px; bottom: -4px; background: var(--text-faint); }
 .rp-tick--start { top: -6px; bottom: -6px; width: 2px; background: var(--text); }
