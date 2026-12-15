@@ -88,7 +88,8 @@ This is the single most common source of mistakes here.
 - `App.jsx` — router + providers. **All pages are lazy-loaded** with
   `React.lazy` + `<Suspense>` for code-splitting; add new routes the same way.
   Routes: `/`, `/login`, `/favorites`, `/calendar`, `/driver/:driverId`,
-  `/replay` (index), `/replay/:season/:round/:kind?`, and a `*` 404.
+  `/replay` (index), `/replay/:season/:round/:kind?`, `/credits`, and a
+  `*` 404.
 - `src/components/` — pages and panels. `Dashboard.jsx` picks a layout from
   the race-week phase (`racePhase` in `utils/race.js`: buildup, weekend,
   result, offseason; preview any with `?phase=`); `docs/dashboard-prd.md`
@@ -99,9 +100,12 @@ This is the single most common source of mistakes here.
   `ReplayTeaser` of the latest race there, or the street map when there's
   no replay. The rail holds `LastRace` or a compact next race, then
   `LatestReplays`. Small panels sit at their natural height, and nothing
-  scrolls inside a panel. `StandingsBox` (timing tower + `TitleFight`
-  chart) and `Paddock` (news/videos) complete it; `Footer` credits the
-  data on every page but a replay session. `Search.jsx` is the "/"
+  scrolls inside a panel. On desktop the standings show as many drivers as
+  fit beside the rail (`fitTo`, measured from the rail so there's no
+  layout loop), never fewer than 10. `StandingsBox` (timing tower + `TitleFight`
+  chart) and `Paddock` (news/videos) complete it; `Footer` is one line
+  linking to `/credits` (every data source and its terms); replay sessions
+  credit OpenF1 under their timeline instead. `Search.jsx` is the "/"
   palette; `Prefs.jsx` holds the your-time / track-time preference.
 - `auth.jsx` exports `Auth` as a **named** export (sign in / sign up / reset
   modes); it's lazy-imported in `App.jsx` via `.then(m => ({ default: m.Auth }))`.
