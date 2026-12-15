@@ -14,6 +14,8 @@ const ZOOM_MAX = 8; // the free camera, over the overview
 const ZOOM_STEP = 1.5; // the zoom buttons
 const FOLLOW_MS = 400;
 const freshCam = () => ({ yaw: 0, pitch: PITCH_3D, zoom: 1, tx: 0, ty: 0, followZoom: FOLLOW_ZOOM });
+// A retired car leaves the map 20 s after it stops; the camera can't follow it after that.
+const offMap = (manifest, n, t) => manifest.retired[n] != null && t > manifest.retired[n] + 20;
 
 /**
  * The overview, magnified by `zoom` about the canvas centre and then shifted
@@ -177,7 +179,7 @@ export function TrackCanvas({
       const { follow: on, followSince = 0, focus: n } = live.current;
       const p = reduceMotion.matches ? 1 : clamp((now - followSince) / FOLLOW_MS, 0, 1);
       const b = on ? easeOut(p) : 1 - easeOut(p);
-      const car = n != null ? carAt(n, t) : null;
+      const car = n != null && !offMap(manifest, n, t) ? carAt(n, t) : null;
       if (b <= 0 || !car) return { view: free, blend: 0, settling: p < 1 };
       const z = is3d ? carZ(n, t) : 0;
       const mix = (a, c) => a + (c - a) * b;
@@ -337,7 +339,7 @@ export function TrackCanvas({
       for (let i = lastIndexAtOrBefore(model.overtakes, t); i >= 0 && model.overtakes[i].t > t - passWindow; i--) passing.add(model.overtakes[i].driver);
       const cars = [];
       for (const d of manifest.drivers) {
-        if (manifest.retired[d.number] != null && t > manifest.retired[d.number] + 20) continue;
+        if (offMap(manifest, d.number, t)) continue;
         const p = carAt(d.number, t);
         if (!p) continue;
         const [px, py, depth] = project(view, p.x, p.y, is3d ? carZ(d.number, t) : 0);
@@ -559,6 +561,8 @@ export function TrackCanvas({
     setZoomed(false);
   };
   resetRef.current = reset;
+  // A retired car is off the map, so Follow is disabled for it.
+  const gone = focus != null && offMap(model.manifest, focus, replay.clock.time);
 
   return (
     <div ref={wrapRef} className={`rp-track ${is3d ? "rp-track--3d" : ""} ${zoomed && !is3d ? "rp-track--zoomed" : ""} ${className}`}>
@@ -569,8 +573,15 @@ export function TrackCanvas({
       />
       <div className="rp-track__tools">
         {onFollowChange && (
-          <button type="button" className="btn btn--sm" onClick={() => onFollowChange(!follow)} aria-pressed={follow} title="Follow the focused car (F)">
-            {follow ? `Following ${focusCode ?? ""}` : "Follow"}
+          <button
+            type="button"
+            className="btn btn--sm"
+            onClick={() => onFollowChange(!follow)}
+            disabled={gone}
+            aria-pressed={gone ? false : follow}
+            title={gone ? `${focusCode ?? "This car"} is out of the race` : "Follow the focused car (F)"}
+          >
+            {follow && !gone ? `Following ${focusCode ?? ""}` : "Follow"}
           </button>
         )}
         {geo.hasElevation && onModeChange && (

@@ -2,7 +2,7 @@
 // Loads the manifest (JSON) and positions (binary, decoded in a worker),
 // then hands a model and a shared playback clock to the chosen view.
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router";
 import { FaVolumeHigh } from "react-icons/fa6";
 import { useQuery } from "@tanstack/react-query";
@@ -182,13 +182,24 @@ function Replay({ manifest, positions, season, round, kind }) {
   };
   const [follow, setFollow] = useState(false);
 
-  // Write ?t= once playback rests, not on every frame.
+  // Written every few seconds while playing and once playback rests, so the address bar is always close to the current moment.
+  // lastWrite is wall-clock time (performance.now()) of the last ?t= write, so playing throttles to one write per 5 s.
+  const lastWrite = useRef(0);
   useEffect(() => {
-    if (state.playing) return undefined;
     const t = Math.round(state.time - model.start);
     const value = t === 0 ? null : String(t);
     if (value === params.get("t")) return undefined;
-    const id = setTimeout(() => patchParams({ t: value }), 400);
+    if (state.playing) {
+      // Not due yet: the next state update (10 a second) checks again.
+      if (performance.now() - lastWrite.current < 5000) return undefined;
+      lastWrite.current = performance.now();
+      patchParams({ t: value });
+      return undefined;
+    }
+    const id = setTimeout(() => {
+      lastWrite.current = performance.now();
+      patchParams({ t: value });
+    }, 400);
     return () => clearTimeout(id);
   }, [state.playing, state.time, model, params, patchParams]);
 
@@ -258,7 +269,11 @@ function Replay({ manifest, positions, season, round, kind }) {
   // Both sessions of a sprint weekend, when both are baked: switch without the index.
   const weekend = useReplayIndex().find(season, round);
   const otherKind = kind === "sprint" ? "race" : "sprint";
-  const keepView = params.get("view") ? `?view=${params.get("view")}` : "";
+  // The other session of the weekend keeps the view and the focused driver (car numbers are the same).
+  const keep = new URLSearchParams();
+  for (const k of ["view", "driver"]) if (params.get(k)) keep.set(k, params.get(k));
+  const keepQuery = keep.toString();
+  const keepView = keepQuery ? `?${keepQuery}` : "";
 
   useEffect(() => {
     const prev = document.title;

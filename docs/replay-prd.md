@@ -41,7 +41,8 @@ video, for any race with positional data.
 - Focused-driver panel: speed, gear, throttle, brake, DRS, loaded on demand.
 - Playback: play/pause; 1×, 2×, 4×, 8×, 16×, 32×; timeline with lap ticks,
   flag bands and pit markers; jump to lap; follow-driver camera; starts at
-  lights out; current time in the URL (`?t=`). Flag and rain bands show the
+  lights out; current time in the URL (`?t=`, rewritten every few seconds
+  while playing and when playback rests). Flag and rain bands show the
   whole race (as a broadcast would); the focused driver's pit and pass marks
   appear only once playback reaches them. Phones get one speed button that
   steps through the speeds, so the timeline stays on one row. Holding the
@@ -57,7 +58,8 @@ video, for any race with positional data.
 - A car that never started reads "DNS" / "Did not start", not a lap-1
   retirement. Sessions with no DRS (2026 on, or DRS never enabled) hide
   the DRS readout.
-- Race / Sprint switch in the header on weekends where both are baked.
+- Race / Sprint switch in the header on weekends where both are baked; it
+  keeps the view and the focused driver.
 - Red flags: shaded on the timeline, a "Skip to restart" action while one is
   active. Time stays linear.
 - Spoiler-free replay surfaces (no winners on the index or before playback
@@ -161,7 +163,9 @@ driver for telemetry.
   the track outline (both in the small manifest).
 - `/replay/:season` redirects to the index on that season.
 - Car positions interpolated with Catmull-Rom between 4 Hz samples.
-- Follow-driver camera pans smoothly, or snaps under reduced motion.
+- Follow-driver camera pans smoothly, or snaps under reduced motion. Once
+  the focused car has retired and left the map, Follow is disabled and the
+  camera returns to the overview.
 - 3D view: orthographic, drawn far to near in chunks with walls down to the
   ground, so slopes and crossovers (Suzuka) read correctly. Height is
   exaggerated ×2–8 per track so relief shows at ~6% of the track's size;
