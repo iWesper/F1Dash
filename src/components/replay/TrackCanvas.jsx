@@ -358,7 +358,23 @@ export function TrackCanvas({
     const onDown = (e) => {
       drag = { x: e.clientX, y: e.clientY, moved: false, mouse: e.pointerType === "mouse" };
     };
+    // The car under the pointer, if any (canvas.cars holds where each was drawn).
+    const carUnder = (e) => {
+      const rect = canvas.getBoundingClientRect();
+      let best = null;
+      let bestD = 16;
+      for (const c of canvas.cars ?? []) {
+        const d = Math.hypot(c.px - (e.clientX - rect.left), c.py - (e.clientY - rect.top));
+        if (d < bestD) {
+          best = c.d.number;
+          bestD = d;
+        }
+      }
+      return best;
+    };
     const onMove = (e) => {
+      // Cars are clickable: say so with the cursor; elsewhere the 3D view can be dragged.
+      if (!drag && e.pointerType === "mouse") canvas.style.cursor = carUnder(e) != null ? "pointer" : "";
       if (!drag || !is3d) return;
       const dx = e.clientX - drag.x;
       const dy = e.clientY - drag.y;
@@ -375,16 +391,7 @@ export function TrackCanvas({
       const moved = drag?.moved;
       drag = null;
       if (moved) return;
-      const rect = canvas.getBoundingClientRect();
-      let best = null;
-      let bestD = 16;
-      for (const c of canvas.cars ?? []) {
-        const d = Math.hypot(c.px - (e.clientX - rect.left), c.py - (e.clientY - rect.top));
-        if (d < bestD) {
-          best = c.d.number;
-          bestD = d;
-        }
-      }
+      const best = carUnder(e);
       if (best != null) onFocus?.(best);
     };
     const onCancel = () => {

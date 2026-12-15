@@ -239,14 +239,14 @@ export function Weather({ w }) {
 }
 
 /**
- * The focused car in one line, for phones (shown above the timeline). The
- * full readout further down the page carries the same data for assistive
- * tech, so this one is hidden from it.
+ * The focused car in one line, shown above the timeline where no driver panel
+ * sits next to the map (tablet Track view, phones). Not a live region: it
+ * changes several times a second.
  */
 export function FocusLine({ row, tele }) {
   if (!row) return null;
   return (
-    <p className="rp-focusline mono" style={{ "--team": row.colour }} aria-hidden="true">
+    <p className="rp-focusline mono" style={{ "--team": row.colour }}>
       <span className="rp-focusline__code">{row.code}</span>
       <span>{row.rank ? `P${row.rank}` : "Out"}</span>
       {row.rank > 1 && <span>{fmtGap(row)}</span>}

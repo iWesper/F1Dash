@@ -462,3 +462,21 @@ export const fmtClock = (s) => {
   const sec = a % 60;
   return `${sign}${h ? `${h}:` : ""}${String(m).padStart(h ? 2 : 1, "0")}:${String(sec).padStart(2, "0")}`;
 };
+
+/**
+ * What the timeline shows at time `t`, for the hover readout: the leader's
+ * lap, the neutralisation (if any), rain, and the focused driver's pit stops
+ * and passes within `near` seconds. Marks after `now` are left out, as they
+ * are on the timeline itself, so hovering ahead gives nothing away.
+ */
+export function timelineNote(model, t, { focus, now, near = 0 } = {}) {
+  const lap = model.lapAt(t);
+  const period = model.manifest.periods.find((p) => t >= p.start && t < p.end)?.type ?? null;
+  const rain = model.rain.some((r) => t >= r.start && t < r.end);
+  const close = (x) => x <= now && Math.abs(x - t) <= near;
+  const marks = [];
+  if ((model.pitsBy.get(focus) ?? []).some((p) => close(p.t))) marks.push("pit");
+  if ((model.passesMade.get(focus) ?? []).some((o) => close(o.t))) marks.push("made");
+  if ((model.passesLost.get(focus) ?? []).some((o) => close(o.t))) marks.push("lost");
+  return { lap, before: t < model.start, period, rain, marks };
+}

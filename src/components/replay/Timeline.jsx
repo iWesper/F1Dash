@@ -1,6 +1,8 @@
+import { useState } from "react";
 import { FaKeyboard, FaPause, FaPlay } from "react-icons/fa6";
 import { SPEEDS } from "../../replay/clock";
-import { fmtClock } from "../../replay/model";
+import { fmtClock, timelineNote } from "../../replay/model";
+import { FLAG_LABEL } from "./ReplayParts";
 
 /**
  * Play/pause, speed and a scrubber marked with lap ticks, neutralisation
@@ -9,7 +11,9 @@ import { fmtClock } from "../../replay/model";
  * Flags and rain are known up front, like on a broadcast; the driver's own
  * stops and passes appear only once playback reaches them. Time on the slider
  * is linear: red-flag stoppages keep their real length and get a skip button.
- * Phones get one speed button that steps through the speeds.
+ * Phones get one speed button that steps through the speeds. With a mouse,
+ * hovering the scrubber names what's under the pointer (the slider's own
+ * value text covers keyboards and screen readers).
  */
 export function Timeline({ model, clock, state, frame, focus, onKeys, compact = false }) {
   const { manifest, lapTicks } = model;
@@ -23,6 +27,16 @@ export function Timeline({ model, clock, state, frame, focus, onKeys, compact = 
   const made = (model.passesMade.get(focus) ?? []).filter((o) => o.t <= time);
   const lost = (model.passesLost.get(focus) ?? []).filter((o) => o.t <= time);
   const nextSpeed = SPEEDS[(SPEEDS.indexOf(speed) + 1) % SPEEDS.length];
+
+  const [hover, setHover] = useState(null);
+  const onHover = (e) => {
+    if (e.pointerType !== "mouse") return;
+    const rect = e.currentTarget.getBoundingClientRect();
+    const f = Math.min(1, Math.max(0, (e.clientX - rect.left) / rect.width));
+    setHover({ x: f * rect.width, width: rect.width, t: f * end });
+  };
+  const focusCode = model.info.get(focus)?.code ?? "";
+  const hoverText = hover && describeMoment(timelineNote(model, hover.t, { focus, now: time, near: end * 0.004 }), hover.t - model.start, focusCode);
   const clockText = fmtClock(time - model.start);
 
   return (
@@ -56,7 +70,12 @@ export function Timeline({ model, clock, state, frame, focus, onKeys, compact = 
           <FaKeyboard aria-hidden="true" />
         </button>
       )}
-      <div className="rp-scrub">
+      <div className="rp-scrub" onPointerMove={onHover} onPointerLeave={() => setHover(null)}>
+        {hover && (
+          <span className="rp-scrub__hover mono" aria-hidden="true" style={{ left: Math.min(Math.max(hover.x, 90), hover.width - 90) }}>
+            {hoverText}
+          </span>
+        )}
         <div className="rp-scrub__bands" aria-hidden="true">
           <span className="rp-scrub__played" style={{ width: pct(time) }} />
           {manifest.periods.map((p) => (
@@ -103,4 +122,15 @@ export function Timeline({ model, clock, state, frame, focus, onKeys, compact = 
       )}
     </div>
   );
+}
+
+const MARK_TEXT = { pit: "pit stop", made: "overtake", lost: "lost a place" };
+
+/** "Lap 23 · 34:10 · Safety car · Rain · VER pit stop" */
+function describeMoment(note, clock, code) {
+  const parts = [note.before ? "Before the start" : `Lap ${note.lap}`, fmtClock(clock)];
+  if (note.period) parts.push(FLAG_LABEL[note.period]);
+  if (note.rain) parts.push("Rain");
+  for (const m of note.marks) parts.push(`${code} ${MARK_TEXT[m]}`);
+  return parts.join(" · ");
 }

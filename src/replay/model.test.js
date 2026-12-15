@@ -7,6 +7,7 @@ import {
   classifyOvertakes,
   trapEntries,
   rainPeriods,
+  timelineNote,
   stintsUpTo,
   createModel,
   fmtClock,
@@ -464,5 +465,32 @@ describe("speed traps", () => {
 
   it("skips laps without a reading (sessions baked before traps were stored)", () => {
     expect(trapEntries({ 1: [[1, 0, 90, 0, 30, 30, 30]] })).toEqual([]);
+  });
+});
+
+describe("timelineNote", () => {
+  const model = {
+    start: 100,
+    lapAt: (t) => (t < 100 ? 0 : 1 + Math.floor((t - 100) / 90)),
+    manifest: { periods: [{ type: "SC", start: 400, end: 600 }] },
+    rain: [{ start: 500, end: 900 }],
+    pitsBy: new Map([[1, [{ t: 450 }, { t: 1500 }]]]),
+    passesMade: new Map([[1, [{ t: 300 }]]]),
+    passesLost: new Map(),
+  };
+
+  it("names the lap, neutralisation and rain at a moment", () => {
+    expect(timelineNote(model, 550, { focus: 1, now: 2000 })).toEqual({ lap: 6, before: false, period: "SC", rain: true, marks: [] });
+    expect(timelineNote(model, 50, { focus: 1, now: 2000 })).toMatchObject({ lap: 0, before: true, period: null, rain: false });
+  });
+
+  it("lists the focused driver's marks near the pointer", () => {
+    expect(timelineNote(model, 455, { focus: 1, now: 2000, near: 10 }).marks).toEqual(["pit"]);
+    expect(timelineNote(model, 305, { focus: 1, now: 2000, near: 10 }).marks).toEqual(["made"]);
+    expect(timelineNote(model, 305, { focus: 2, now: 2000, near: 10 }).marks).toEqual([]);
+  });
+
+  it("leaves out marks playback hasn't reached", () => {
+    expect(timelineNote(model, 1500, { focus: 1, now: 1000, near: 10 }).marks).toEqual([]);
   });
 });

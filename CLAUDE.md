@@ -159,9 +159,11 @@ CC BY-NC-SA 4.0) is far too slow and heavy to call from the browser
   `requestAnimationFrame` loop (`useReplayClock`) advances the clock and
   calls the canvases, which redraw only when `clock.version` changes; React
   re-renders at most 10 times a second. Don't move per-frame work into
-  React state. URL state: `?view=`, `?t=` (seconds from lights out),
-  `?driver=`. Locally, bake into `public/replay-data` (gitignored) and the
-  dev server serves it; `REACT_APP_REPLAY_DATA_URL` overrides the source.
+  React state. Replay breakpoints are in `em` (`PHONE` in `ReplayPage.jsx`
+  matches) so a larger text size picks the narrower layout. URL state:
+  `?view=`, `?t=` (seconds from lights out), `?driver=`. Locally, bake into
+  `public/replay-data` (gitignored) and the dev server serves it;
+  `REACT_APP_REPLAY_DATA_URL` overrides the source.
 - Entry points (Calendar, LastRace, search, the `/replay` index) find
   replays through `useReplayIndex` in `src/replay/catalog.js`, which reads
   `v1/index.json` and hides links quietly when it can't load. It imports

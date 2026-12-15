@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState, Suspense, lazy } from "react";
 import {
   createBrowserRouter,
   Outlet,
+  redirect,
   RouterProvider,
   ScrollRestoration,
   useLocation,
@@ -164,6 +165,8 @@ const router = createBrowserRouter([
       { path: "/calendar", element: <Calendar /> },
       { path: "/driver/:driverId", element: <DriverRoute /> },
       { path: "/replay", element: <ReplayIndex /> },
+      // A replay link trimmed back to its season lands on that season's list.
+      { path: "/replay/:season", loader: ({ params }) => redirect(`/replay?season=${encodeURIComponent(params.season)}`) },
       { path: "/replay/:season/:round/:kind?", element: <ReplayPage /> },
       { path: "*", element: <NotFound /> },
     ],

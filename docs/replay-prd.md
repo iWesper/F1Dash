@@ -147,6 +147,9 @@ driver for telemetry.
   is capped at 2×: past that, phones pay frame time for no visible gain.
 - While following a car the track is redrawn every frame, skipping the
   chunks that fall outside the viewport.
+- While car positions download, the page already shows the race name and
+  the track outline (both in the small manifest).
+- `/replay/:season` redirects to the index on that season.
 - Car positions interpolated with Catmull-Rom between 4 Hz samples.
 - Follow-driver camera pans smoothly, or snaps under reduced motion.
 - 3D view: orthographic, drawn far to near in chunks with walls down to the
@@ -160,8 +163,15 @@ driver for telemetry.
 - Timing tower is a semantic `<table>`, not a live region. Driver lists
   (tower, strategy chart) are one Tab stop each; arrow keys move between
   drivers.
-- Phones show the focused car in one line above the timeline, so choosing a
-  driver anywhere on the page has a visible effect.
+- Phones, and the Track view on tablets, show the focused car in one line
+  above the timeline, so choosing a driver anywhere on the page has a
+  visible effect.
+- Layout breakpoints and side columns are in em/rem, so a larger browser
+  text size moves to the narrower layouts (as zoom does) instead of clipping.
+- With a mouse, hovering the timeline names the moment ("Lap 23 · 34:10 ·
+  Safety car · Rain · HAM pit stop"); the slider's value text covers
+  keyboards and screen readers. The playhead keeps a dark edge so it stays
+  visible on the red-flag band.
 - "Read race state" reads the current race state on demand (an icon button
   on phones, never hidden).
 - Race control messages go to a polite live region only at 1–2×.

@@ -21,7 +21,8 @@ import { useClockState, useReplayClock } from "./useReplayClock";
 import { VIEWS } from "./ReplayViews";
 import "../../css/replay.css";
 
-const PHONE = "(max-width: 760px)";
+// In em (16px each at default text size) so larger text moves to the narrower layouts, as zoom does.
+const PHONE = "(max-width: 47.5em)";
 
 const store = {
   get: (k) => {
@@ -62,6 +63,54 @@ function describe(frame, focusRow, flagLabel) {
     .map((r) => `${r.rank} ${r.name}${r.rank > 1 ? ` ${fmtGap(r)}` : ""}`);
   const focus = focusRow ? ` Focused: ${focusRow.name}, ${focusRow.rank ? `P${focusRow.rank}, ${fmtGap(focusRow)}` : "out"}.` : "";
   return `Lap ${frame.lap} of ${frame.totalLaps}, ${flagLabel}. ${top.join(", ")}.${focus}`;
+}
+
+/** Race name and where it ran; shared by the page and its loading state. */
+function ReplayTitle({ session: s, kind }) {
+  return (
+    <div className="rp-head__title">
+      <h1 className="rp-head__name">
+        {s.raceName}
+        {kind === "sprint" && <span className="rp-head__kind"> Sprint</span>}
+      </h1>
+      <p className="rp-head__meta mono">
+        {s.season} · R{s.round} · {s.circuit}
+      </p>
+    </div>
+  );
+}
+
+/**
+ * The manifest (small) arrives well before the car positions (most of the
+ * download), and it already holds the race and the track outline: show those
+ * while the cars load instead of a bare spinner.
+ */
+function ReplayLoading({ manifest, kind }) {
+  const { outline } = manifest.track;
+  const xs = outline.map((p) => p[0]);
+  const ys = outline.map((p) => -p[1]); // north-up: the data's y grows northwards
+  const minX = Math.min(...xs);
+  const minY = Math.min(...ys);
+  const w = Math.max(...xs) - minX;
+  const h = Math.max(...ys) - minY;
+  const pad = Math.max(w, h) * 0.05;
+  const points = outline.map((p, i) => `${xs[i]},${ys[i]}`).join(" ");
+  return (
+    <main className="rp rp--loading" id="main">
+      <header className="rp-head">
+        <ReplayTitle session={manifest.session} kind={kind} />
+      </header>
+      <div className="rp-loading">
+        <svg className="rp-loading__track" viewBox={`${minX - pad} ${minY - pad} ${w + 2 * pad} ${h + 2 * pad}`} aria-hidden="true">
+          <polygon points={points} vectorEffect="non-scaling-stroke" />
+        </svg>
+        <div className="rp-loading__note" role="status">
+          <span className="spinner" aria-hidden="true" />
+          Loading cars…
+        </div>
+      </div>
+    </main>
+  );
 }
 
 function Replay({ manifest, positions, season, round, kind }) {
@@ -206,15 +255,7 @@ function Replay({ manifest, positions, season, round, kind }) {
   return (
     <main className={`rp rp--${view}`} id="main">
       <header className="rp-head">
-        <div className="rp-head__title">
-          <h1 className="rp-head__name">
-            {s.raceName}
-            {kind === "sprint" && <span className="rp-head__kind"> Sprint</span>}
-          </h1>
-          <p className="rp-head__meta mono">
-            {s.season} · R{s.round} · {s.circuit}
-          </p>
-        </div>
+        <ReplayTitle session={s} kind={kind} />
         <RaceStatus frame={frame} />
         <div className="rp-head__tools">
           {weekend[otherKind] && (
@@ -371,7 +412,8 @@ export default function ReplayPage() {
       </Message>
     );
   }
-  if (!manifestQuery.data || !positionsQuery.data) {
+  if (manifestQuery.data && !positionsQuery.data) return <ReplayLoading manifest={manifestQuery.data} kind={kind} />;
+  if (!manifestQuery.data) {
     return (
       <Message>
         <State kind="loading">Loading replay…</State>
