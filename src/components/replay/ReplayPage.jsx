@@ -23,6 +23,8 @@ import "../../css/replay.css";
 
 // In em (16px each at default text size) so larger text moves to the narrower layouts, as zoom does.
 const PHONE = "(max-width: 47.5em)";
+// A phone on its side: matches the short-landscape block in replay.css.
+const SHORT_LANDSCAPE = "(orientation: landscape) and (max-height: 30em)";
 
 const store = {
   get: (k) => {
@@ -249,8 +251,37 @@ function Replay({ manifest, positions, season, round, kind }) {
     };
   }, [s, kind]);
 
+  // On a phone held sideways the site bar would take a fifth of the height:
+  // scroll it away when the replay opens or the phone turns, so the replay fills the screen.
+  useEffect(() => {
+    const mq = window.matchMedia(SHORT_LANDSCAPE);
+    const fit = () => {
+      if (mq.matches && window.scrollY < 4) document.querySelector(".rp-head")?.scrollIntoView({ block: "start" });
+    };
+    fit();
+    mq.addEventListener("change", fit);
+    return () => mq.removeEventListener("change", fit);
+  }, []);
+
   const { Component } = VIEWS[view];
-  const props = { model, geo, replay, frame, raceControl, focus, setFocus, focusRow, tele, teleStatus, trackMode, setTrackMode, follow, setFollow, isPhone };
+  const props = {
+    model,
+    geo,
+    replay,
+    frame,
+    raceControl,
+    focus,
+    setFocus,
+    focusRow,
+    tele,
+    teleStatus,
+    teleRetry: teleQuery.refetch,
+    trackMode,
+    setTrackMode,
+    follow,
+    setFollow,
+    isPhone,
+  };
 
   return (
     <main className={`rp rp--${view}`} id="main">

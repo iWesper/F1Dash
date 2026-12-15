@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useRef } from "react";
-import { FaArrowRotateLeft, FaArrowRotateRight } from "react-icons/fa6";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { FaArrowRotateLeft, FaArrowRotateRight, FaMinus, FaPlus } from "react-icons/fa6";
 import { fitView, makeView, PITCH_3D, PITCH_RANGE, project } from "../../replay/track";
 import { lastIndexAtOrBefore } from "../../replay/model";
 
@@ -8,8 +8,34 @@ const easeOut = (t) => 1 - (1 - t) ** 3;
 
 const CHUNK = 6; // outline segments drawn as one depth-sorted piece in 3D
 const TOOLS_GAP = 8; // px between the overlaid controls and the track
-const FOLLOW_ZOOM = 3.2;
+const FOLLOW_ZOOM = 3.2; // the follow camera's default magnification over the overview
+const FOLLOW_ZOOM_RANGE = [1.5, 12];
+const ZOOM_MAX = 8; // the free camera, over the overview
+const ZOOM_STEP = 1.5; // the zoom buttons
 const FOLLOW_MS = 400;
+const freshCam = () => ({ yaw: 0, pitch: PITCH_3D, zoom: 1, tx: 0, ty: 0, followZoom: FOLLOW_ZOOM });
+
+/**
+ * The overview, magnified by `zoom` about the canvas centre and then shifted
+ * by (tx, ty) screen pixels. The projection is orthographic, so zooming and
+ * panning on screen is exact in 3D too.
+ */
+const zoomView = (v, zoom, tx, ty) =>
+  zoom === 1 && !tx && !ty
+    ? v
+    : makeView({
+        width: v.width,
+        height: v.height,
+        yaw: v.yaw,
+        pitch: v.pitch,
+        exaggeration: v.E,
+        scale: v.scale * zoom,
+        cx: v.cx,
+        cy: v.cy,
+        cz: v.cz,
+        ox: v.ox * zoom + tx,
+        oy: v.oy * zoom + ty,
+      });
 
 /** Split a polyline into overlapping index runs for depth sorting. */
 const chunkIndices = (n, closed) => {
@@ -31,7 +57,9 @@ const chunkIndices = (n, closed) => {
  * The replay's track map on a canvas. "2d" is the north-up map; "3d" tilts
  * it, raises every point by its exaggerated altitude and hangs walls to the
  * ground, drawn far to near so slopes and crossovers read. Drag to orbit in
- * 3D; click a car to focus it. Cars are drawn from the shared clock every
+ * 3D; scroll, pinch or the +/− buttons zoom (about the pointer; on the car
+ * while following), and a zoomed map pans by dragging in 2D or with two
+ * fingers. Click a car to focus it. Cars are drawn from the shared clock every
  * frame something changed; React never re-renders at frame rate.
  */
 export function TrackCanvas({
@@ -52,7 +80,9 @@ export function TrackCanvas({
   const canvasRef = useRef(null);
   const live = useRef({ focus, follow });
   live.current.focus = focus;
-  const cam = useRef({ yaw: 0, pitch: PITCH_3D, version: 0 });
+  const cam = useRef({ ...freshCam(), version: 0 });
+  const zoomRef = useRef(null); // zoomBy, set up with the canvas
+  const [zoomed, setZoomed] = useState(false);
   const is3d = mode === "3d" && geo.hasElevation;
   const chunks = useMemo(
     () => [
@@ -141,11 +171,13 @@ export function TrackCanvas({
     /** Blend the overview towards a view centred on the focused car. */
     const currentView = (t, now) => {
       const base = overviewView();
+      const { zoom, tx, ty, followZoom } = cam.current;
+      const free = zoomView(base, zoom, tx, ty);
       const { follow: on, followSince = 0, focus: n } = live.current;
       const p = reduceMotion.matches ? 1 : clamp((now - followSince) / FOLLOW_MS, 0, 1);
       const b = on ? easeOut(p) : 1 - easeOut(p);
       const car = n != null ? carAt(n, t) : null;
-      if (b <= 0 || !car) return { view: base, blend: 0, settling: p < 1 };
+      if (b <= 0 || !car) return { view: free, blend: 0, settling: p < 1 };
       const z = is3d ? carZ(n, t) : 0;
       const mix = (a, c) => a + (c - a) * b;
       const view = makeView({
@@ -154,12 +186,12 @@ export function TrackCanvas({
         yaw: base.yaw,
         pitch: base.pitch,
         exaggeration: base.E,
-        scale: mix(base.scale, base.scale * FOLLOW_ZOOM),
+        scale: mix(free.scale, base.scale * followZoom),
         cx: mix(base.cx, car.x),
         cy: mix(base.cy, car.y),
         cz: mix(base.cz, z),
-        ox: mix(base.ox, 0),
-        oy: mix(base.oy, (size.top - size.bottom) / 2),
+        ox: mix(free.ox, 0),
+        oy: mix(free.oy, (size.top - size.bottom) / 2),
       });
       return { view, blend: b, settling: p < 1 };
     };
@@ -278,7 +310,7 @@ export function TrackCanvas({
 
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, width, height);
-      if (blend > 0) {
+      if (blend > 0 || cam.current.zoom !== 1) {
         drawTrack(ctx, view, true);
       } else {
         const sk = `${overviewKey}:${dpr}`;
@@ -353,10 +385,69 @@ export function TrackCanvas({
     ro.observe(wrap);
     const off = replay.onFrame(draw);
 
-    // Orbit by dragging (3D only); a click without a drag focuses a car.
+    // Zoom by factor f about screen point (sx, sy); while following, the camera stays on the car.
+    const zoomBy = (f, sx = size.width / 2, sy = size.height / 2) => {
+      const c = cam.current;
+      if (live.current.follow) {
+        c.followZoom = clamp(c.followZoom * f, ...FOLLOW_ZOOM_RANGE);
+      } else {
+        const zoom = clamp(c.zoom * f, 1, ZOOM_MAX);
+        const g = zoom / c.zoom;
+        c.tx = sx - size.width / 2 - g * (sx - size.width / 2 - c.tx);
+        c.ty = sy - size.height / 2 - g * (sy - size.height / 2 - c.ty);
+        c.zoom = zoom;
+        panBy(0, 0);
+      }
+      c.version++;
+      syncZoomed();
+    };
+    // Keep the fitted track covering the canvas: at zoom 1 there's nothing to pan.
+    const panBy = (dx, dy) => {
+      const c = cam.current;
+      const limX = ((c.zoom - 1) * size.width) / 2;
+      const limY = ((c.zoom - 1) * size.height) / 2;
+      c.tx = clamp(c.tx + dx, -limX, limX);
+      c.ty = clamp(c.ty + dy, -limY, limY);
+      c.version++;
+    };
+    const syncZoomed = () => {
+      const c = cam.current;
+      const on = c.zoom > 1.001 || Math.abs(c.followZoom - FOLLOW_ZOOM) > 0.001;
+      // Zoomed in, one finger pans the map; otherwise vertical swipes still scroll the page.
+      canvas.style.touchAction = c.zoom > 1.001 ? "none" : "";
+      setZoomed(on);
+    };
+    zoomRef.current = zoomBy;
+    syncZoomed();
+
+    // Scroll to zoom, unless the page itself scrolls: then only a pinch
+    // (which browsers send as ctrl + wheel) zooms, so scrolling past the map still works.
+    const onWheel = (e) => {
+      const pageScrolls = document.documentElement.scrollHeight > window.innerHeight + 1;
+      if (pageScrolls && !e.ctrlKey) return;
+      e.preventDefault();
+      const dy = e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? size.height : 1);
+      const rect = canvas.getBoundingClientRect();
+      zoomBy(Math.exp(-dy * (e.ctrlKey ? 0.01 : 0.0015)), e.clientX - rect.left, e.clientY - rect.top);
+    };
+
+    // Drag: orbit in 3D, pan a zoomed 2D map. Two fingers pinch and pan.
+    // A press without a drag focuses the car under it.
+    const pointers = new Map();
     let drag = null;
+    let pinch = null;
+    const pinchState = () => {
+      const [a, b] = [...pointers.values()];
+      return { d: Math.hypot(a.x - b.x, a.y - b.y) || 1, x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+    };
     const onDown = (e) => {
-      drag = { x: e.clientX, y: e.clientY, moved: false, mouse: e.pointerType === "mouse" };
+      pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (pointers.size === 2) {
+        pinch = pinchState();
+        if (drag) drag.moved = true; // a pinch is never a click
+      } else {
+        drag = { x: e.clientX, y: e.clientY, moved: false, mouse: e.pointerType === "mouse" };
+      }
     };
     // The car under the pointer, if any (canvas.cars holds where each was drawn).
     const carUnder = (e) => {
@@ -373,34 +464,54 @@ export function TrackCanvas({
       return best;
     };
     const onMove = (e) => {
-      // Cars are clickable: say so with the cursor; elsewhere the 3D view can be dragged.
+      // Cars are clickable: say so with the cursor.
       if (!drag && e.pointerType === "mouse") canvas.style.cursor = carUnder(e) != null ? "pointer" : "";
-      if (!drag || !is3d) return;
+      if (pointers.has(e.pointerId)) pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (pinch && pointers.size === 2) {
+        const now = pinchState();
+        const rect = canvas.getBoundingClientRect();
+        if (!live.current.follow) panBy(now.x - pinch.x, now.y - pinch.y);
+        zoomBy(now.d / pinch.d, now.x - rect.left, now.y - rect.top);
+        pinch = now;
+        return;
+      }
+      const pans = !is3d && cam.current.zoom > 1.001 && !live.current.follow;
+      if (!drag || (!is3d && !pans)) return;
       const dx = e.clientX - drag.x;
       const dy = e.clientY - drag.y;
       if (!drag.moved && Math.hypot(dx, dy) < 4) return;
       if (!drag.moved) canvas.setPointerCapture?.(e.pointerId);
       drag.moved = true;
-      cam.current.yaw += dx * 0.008;
-      if (drag.mouse) cam.current.pitch = clamp(cam.current.pitch - dy * 0.005, ...PITCH_RANGE);
-      cam.current.version++;
+      if (pans) {
+        panBy(dx, dy);
+      } else {
+        cam.current.yaw += dx * 0.008;
+        if (drag.mouse) cam.current.pitch = clamp(cam.current.pitch - dy * 0.005, ...PITCH_RANGE);
+        cam.current.version++;
+      }
       drag.x = e.clientX;
       drag.y = e.clientY;
     };
     const onUp = (e) => {
+      pointers.delete(e.pointerId);
+      if (pointers.size < 2) pinch = null;
+      if (pointers.size > 0) return;
       const moved = drag?.moved;
       drag = null;
       if (moved) return;
       const best = carUnder(e);
       if (best != null) onFocus?.(best);
     };
-    const onCancel = () => {
+    const onCancel = (e) => {
+      pointers.delete(e.pointerId);
+      pinch = null;
       drag = null;
     };
     canvas.addEventListener("pointerdown", onDown);
     canvas.addEventListener("pointermove", onMove);
     canvas.addEventListener("pointerup", onUp);
     canvas.addEventListener("pointercancel", onCancel);
+    canvas.addEventListener("wheel", onWheel, { passive: false });
     return () => {
       off();
       ro.disconnect();
@@ -408,6 +519,8 @@ export function TrackCanvas({
       canvas.removeEventListener("pointermove", onMove);
       canvas.removeEventListener("pointerup", onUp);
       canvas.removeEventListener("pointercancel", onCancel);
+      canvas.removeEventListener("wheel", onWheel);
+      zoomRef.current = null;
     };
   }, [model, geo, replay, chunks, labels, onFocus, is3d]);
 
@@ -416,11 +529,13 @@ export function TrackCanvas({
     cam.current.version++;
   };
   const reset = () => {
-    Object.assign(cam.current, { yaw: 0, pitch: PITCH_3D, version: cam.current.version + 1 });
+    Object.assign(cam.current, { ...freshCam(), version: cam.current.version + 1 });
+    if (canvasRef.current) canvasRef.current.style.touchAction = "";
+    setZoomed(false);
   };
 
   return (
-    <div ref={wrapRef} className={`rp-track ${is3d ? "rp-track--3d" : ""} ${className}`}>
+    <div ref={wrapRef} className={`rp-track ${is3d ? "rp-track--3d" : ""} ${zoomed && !is3d ? "rp-track--zoomed" : ""} ${className}`}>
       <canvas
         ref={canvasRef}
         role="img"
@@ -450,6 +565,14 @@ export function TrackCanvas({
             ))}
           </div>
         )}
+        <div className="seg seg--sm rp-track__zoom" role="group" aria-label="Zoom">
+          <button type="button" className="seg__btn" onClick={() => zoomRef.current?.(1 / ZOOM_STEP)} aria-label="Zoom out" title="Zoom out (scroll or pinch)">
+            <FaMinus aria-hidden="true" />
+          </button>
+          <button type="button" className="seg__btn" onClick={() => zoomRef.current?.(ZOOM_STEP)} aria-label="Zoom in" title="Zoom in (scroll or pinch)">
+            <FaPlus aria-hidden="true" />
+          </button>
+        </div>
         {is3d && onModeChange && (
           <>
             <button type="button" className="btn btn--sm btn--icon rp-track__turn" onClick={() => turn(-Math.PI / 4)} aria-label="Rotate the view left">
@@ -458,10 +581,12 @@ export function TrackCanvas({
             <button type="button" className="btn btn--sm btn--icon rp-track__turn" onClick={() => turn(Math.PI / 4)} aria-label="Rotate the view right">
               <FaArrowRotateRight aria-hidden="true" />
             </button>
-            <button type="button" className="btn btn--sm" onClick={reset}>
-              Reset
-            </button>
           </>
+        )}
+        {(is3d || zoomed) && (
+          <button type="button" className="btn btn--sm" onClick={reset}>
+            Reset view
+          </button>
         )}
       </div>
       <span className="rp-track__scale">

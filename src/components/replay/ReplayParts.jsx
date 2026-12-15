@@ -141,7 +141,7 @@ function SectorFacts({ row }) {
  * Speed, gear, pedals and DRS for the focused car. `tele` is null while the
  * driver's file loads, or when the session was baked without telemetry.
  */
-export function TelemetryReadout({ row, tele, status, big = false }) {
+export function TelemetryReadout({ row, tele, status, onRetry, big = false }) {
   if (!row) return null;
   // A retired car's last sample freezes (often full throttle and brake at once), so drop the gauges.
   if (status === "none" || row.retired) {
@@ -194,7 +194,16 @@ export function TelemetryReadout({ row, tele, status, big = false }) {
         <TrapFact row={row} />
         <PassFacts row={row} />
       </dl>
-      {status === "error" && <p className="panel__note rp-tele__note">Car data didn't load.</p>}
+      {status === "error" && (
+        <p className="panel__note rp-tele__note">
+          Car data didn't load.{" "}
+          {onRetry && (
+            <button type="button" className="btn btn--sm" onClick={onRetry}>
+              Retry
+            </button>
+          )}
+        </p>
+      )}
     </div>
   );
 }

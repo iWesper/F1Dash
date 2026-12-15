@@ -243,7 +243,7 @@
 .rp-tele__facts { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: var(--sp-3) var(--sp-5); margin: 0; }
 .rp-tele__facts div { display: flex; flex-direction: column; gap: 2px; }
 .rp-tele__facts dd { margin: 0; font-size: var(--fs-sm); font-weight: 600; }
-.rp-tele__note { grid-column: 1 / -1; }
+.rp-tele__note { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); }
 .rp-tele__facts .rp-tele__sectors { display: flex; gap: var(--sp-3); }
 .rp-tele__sep { color: var(--text-faint); }
 
@@ -261,11 +261,12 @@
 
 /* ---- Track canvas and elevation profile -------------------- */
 .rp-track { position: relative; width: 100%; height: 100%; min-height: 0; overflow: hidden; }
-.rp-track canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
-.rp-track--3d canvas { cursor: grab; touch-action: pan-y; }
-.rp-track--3d canvas:active { cursor: grabbing; }
+.rp-track canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: pan-y; }
+.rp-track--3d canvas, .rp-track--zoomed canvas { cursor: grab; }
+.rp-track--3d canvas:active, .rp-track--zoomed canvas:active { cursor: grabbing; }
 .rp-track__tools { position: absolute; top: var(--sp-3); right: var(--sp-3); display: flex; align-items: center; gap: var(--sp-2); }
 .rp-track__tools .seg { background: var(--surface-1); }
+.rp-track__zoom .seg__btn { display: inline-flex; align-items: center; justify-content: center; width: 28px; padding: 0; }
 .rp-track__tools .btn--sm { height: 28px; }
 .rp-track__turn { width: 28px; padding: 0; }
 .rp-track__scale { position: absolute; right: var(--sp-3); bottom: var(--sp-3); display: flex; gap: var(--sp-3); align-items: center; font-size: var(--fs-xs); color: var(--text-faint); pointer-events: none; }
@@ -298,9 +299,7 @@
   border: 1px solid var(--line);
   border-radius: var(--r-sm);
   font-size: var(--fs-sm);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  overflow-wrap: anywhere;
 }
 .rp-tv__ticker .mono { color: var(--text-faint); margin-right: var(--sp-2); }
 .rp-tv__hud { grid-area: hud; display: flex; flex-direction: column; gap: var(--sp-4); padding: var(--sp-5); overflow-y: auto; background: var(--surface-1); border-left: 1px solid var(--line); }
@@ -371,6 +370,8 @@
   /* Tools move to the bottom-left; touch rotates by dragging. */
   .rp-track__tools { top: auto; bottom: var(--sp-3); right: auto; left: var(--sp-3); }
   .rp-track__turn { display: none; }
+  /* The legend moves to the top so the tools, Reset view included, have the bottom row. */
+  .rp-track__scale { top: var(--sp-3); bottom: auto; }
 
   .rp-bv__top, .rp-bv__detail { grid-template-columns: minmax(0, 1fr); }
   .rp-tm { grid-template-columns: minmax(0, 1fr); padding: var(--sp-3) var(--gutter); }
@@ -408,3 +409,29 @@
 .rp-strat__axis { display: flex; justify-content: space-between; margin: var(--sp-1) 0 0 var(--rp-strat-code); color: var(--text-faint); }
 .rp-strat__now { position: absolute; top: -4px; bottom: 16px; width: 1px; background: var(--text-dim); }
 .rp-strat__key { display: flex; flex-wrap: wrap; gap: var(--sp-1) var(--sp-3); margin-top: 4px; font-size: var(--fs-xs); color: var(--text-faint); }
+
+/* ---- Short landscape (a phone on its side) ------------------
+   Height is the scarce dimension: the site bar scrolls away, the header and
+   the dock take one row each, and in the Track view the map and the order sit
+   side by side, filling the screen below the header. */
+@media (orientation: landscape) and (max-height: 30em) {
+  body:has(.rp) .nav { position: static; }
+  .rp-head { flex-wrap: nowrap; padding: var(--sp-2) var(--gutter); gap: var(--sp-3); }
+  .rp-head__title { flex: 0 1 auto; }
+  .rp-head__name { font-size: var(--fs-md); }
+  .rp-head__meta { display: none; }
+
+  .rp-dock { display: flex; align-items: center; gap: var(--sp-4); padding: var(--sp-2) var(--gutter); }
+  .rp .rp-focusline { display: flex; flex: 0 0 auto; margin-bottom: 0; }
+  .rp-dock .rp-timeline { flex: 1 1 auto; min-width: 0; grid-template-columns: auto auto minmax(0, 1fr) auto; gap: var(--sp-2); }
+  .rp-timeline__speed, .rp-timeline__keys { display: none; }
+  .rp-timeline__speedstep { display: inline-flex; }
+  .rp-timeline__skip { grid-column: 1 / -1; grid-row: 2; justify-self: start; }
+
+  .rp-tv { grid-template-columns: 11rem minmax(0, 1fr); grid-template-areas: "tower stage"; }
+  .rp-tv__stage, .rp-tv__tower { height: calc(100dvh - var(--rp-landscape-chrome, 6.5rem)); min-height: 0; }
+  .rp-tv__stage { grid-template-rows: minmax(0, 1fr); }
+  .rp-tv__foot, .rp-tv__hud { display: none; }
+  .rp-tv__tower { border-top: none; border-right: 1px solid var(--line); overflow-y: auto; }
+  .rp-table--compact thead { display: none; }
+}

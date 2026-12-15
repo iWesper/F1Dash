@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { FaKeyboard, FaPause, FaPlay } from "react-icons/fa6";
 import { SPEEDS } from "../../replay/clock";
 import { fmtClock, timelineNote } from "../../replay/model";
@@ -27,6 +27,12 @@ export function Timeline({ model, clock, state, frame, focus, onKeys, compact = 
   const made = (model.passesMade.get(focus) ?? []).filter((o) => o.t <= time);
   const lost = (model.passesLost.get(focus) ?? []).filter((o) => o.t <= time);
   const nextSpeed = SPEEDS[(SPEEDS.indexOf(speed) + 1) % SPEEDS.length];
+  const heldPlaying = useRef(false);
+  const resume = () => {
+    // Not from the very end: play() there would rewind to lights out.
+    if (heldPlaying.current && clock.time < clock.end) clock.play();
+    heldPlaying.current = false;
+  };
 
   const [hover, setHover] = useState(null);
   const onHover = (e) => {
@@ -105,6 +111,14 @@ export function Timeline({ model, clock, state, frame, focus, onKeys, compact = 
           step={1}
           value={time}
           onChange={(e) => clock.seek(Number(e.target.value))}
+          // Hold playback while the thumb is held, so it stays under the pointer, and resume on release.
+          onPointerDown={() => {
+            heldPlaying.current = clock.playing;
+            if (clock.playing) clock.pause();
+          }}
+          onPointerUp={resume}
+          onPointerCancel={resume}
+          onLostPointerCapture={resume}
           aria-label="Race time"
           aria-valuetext={`${frame.lap ? `Lap ${frame.lap} of ${frame.totalLaps}` : "Before the start"}, ${clockText}${raining ? ", raining" : ""}`}
         />

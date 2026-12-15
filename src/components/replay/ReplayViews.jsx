@@ -65,7 +65,7 @@ export function TrackView(p) {
       </section>
       <section className="rp-tv__hud" aria-label="Focused driver">
         <DriverHead row={p.focusRow} />
-        <TelemetryReadout row={p.focusRow} tele={p.tele} status={p.teleStatus} big />
+        <TelemetryReadout row={p.focusRow} tele={p.tele} status={p.teleStatus} onRetry={p.teleRetry} big />
         <FastestLap model={p.model} fastest={p.frame.fastest} />
         <Weather w={p.frame.weather} />
       </section>
@@ -97,7 +97,7 @@ export function BroadcastView(p) {
       <div className="rp-bv__detail">
         <section className="panel" aria-label="Focused driver">
           <DriverHead row={p.focusRow} />
-          <TelemetryReadout row={p.focusRow} tele={p.tele} status={p.teleStatus} />
+          <TelemetryReadout row={p.focusRow} tele={p.tele} status={p.teleStatus} onRetry={p.teleRetry} />
         </section>
         <section className="panel" aria-labelledby="rp-bv-rc">
           <header className="panel__head">
@@ -166,7 +166,7 @@ export function TimingView(p) {
         )}
         <section className="panel" aria-label="Focused driver">
           <DriverHead row={p.focusRow} />
-          <TelemetryReadout row={p.focusRow} tele={p.tele} status={p.teleStatus} />
+          <TelemetryReadout row={p.focusRow} tele={p.tele} status={p.teleStatus} onRetry={p.teleRetry} />
         </section>
         <section className="panel" aria-labelledby="rp-tm-rc">
           <header className="panel__head">

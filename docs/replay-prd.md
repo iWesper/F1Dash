@@ -44,7 +44,9 @@ video, for any race with positional data.
   lights out; current time in the URL (`?t=`). Flag and rain bands show the
   whole race (as a broadcast would); the focused driver's pit and pass marks
   appear only once playback reaches them. Phones get one speed button that
-  steps through the speeds, so the timeline stays on one row.
+  steps through the speeds, so the timeline stays on one row. Holding the
+  timeline thumb pauses playback until it's released, so the thumb stays
+  under the pointer.
 - Keyboard: space play/pause, ←/→ ±5 s, shift+←/→ ±1 lap, `[`/`]` speed,
   F follow, `?` a list of these (also behind a button next to the speeds).
 - Race / Sprint switch in the header on weekends where both are baked.
@@ -157,6 +159,12 @@ driver for telemetry.
   exaggerated ×2–8 per track so relief shows at ~6% of the track's size;
   the factor is always on screen so flat tracks stay honestly flat. Orbit by
   dragging, or with rotate buttons from the keyboard.
+- Zoom: scroll, pinch or the +/− buttons, about the pointer (on the car
+  while following). Where the page itself scrolls, only a pinch (ctrl +
+  wheel) zooms, so scrolling past the map still scrolls. A zoomed map pans
+  by dragging in 2D or with two fingers; "Reset view" returns to the
+  overview. Zoom and pan are on-screen transforms of the orthographic
+  view, so they're exact in 3D too.
 
 ### Accessibility
 
@@ -226,6 +234,9 @@ numbers. All views share one clock, focus and URL; the choice is kept in
   and telemetry below, timeline pinned to the bottom of the screen. Timing:
   the table, then telemetry and race control, with the map behind a "Show
   track" toggle.
+- **Phone on its side** (landscape, under 30em tall): the site bar scrolls
+  away on open, the header and the dock take one row each, and in the
+  Track view the order and the map sit side by side, filling the screen.
 - Clicking a tower row or a car focuses that driver.
 
 ## Manual setup (outside the codebase)
