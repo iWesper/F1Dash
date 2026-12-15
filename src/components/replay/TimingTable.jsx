@@ -1,5 +1,5 @@
 import { fmtGap, fmtInterval, fmtLap } from "../../replay/model";
-import { bestClass, SectorStrip, SectorTime, Tyre } from "./ReplayParts";
+import { bestClass, rovingKeys, SectorStrip, SectorTime, Tyre } from "./ReplayParts";
 
 /**
  * Which columns each density shows:
@@ -37,7 +37,7 @@ export function TimingTable({ frame, focus, onFocus, density = "tower", classNam
   return (
     <table className={`rp-table rp-table--${density} ${className}`}>
       <caption className="visually-hidden">
-        Running order, lap {frame.lap} of {frame.totalLaps}. Choose a driver to focus them on the map.
+        Running order, lap {frame.lap} of {frame.totalLaps}. Choose a driver to focus them on the map; arrow keys move between drivers.
       </caption>
       <thead>
         <tr>
@@ -102,14 +102,21 @@ export function TimingTable({ frame, focus, onFocus, density = "tower", classNam
           )}
         </tr>
       </thead>
-      <tbody>
+      <tbody onKeyDown={rovingKeys}>
         {frame.rows.map((r) => {
           const focused = r.n === focus;
           return (
             <tr key={r.n} className={`${focused ? "is-focus" : ""} ${r.retired ? "is-out" : ""}`} style={{ "--team": r.colour }} onClick={() => onFocus(r.n)}>
               <td className="mono rp-table__pos">{r.rank ?? "–"}</td>
               <th scope="row" className="rp-table__driver">
-                <button type="button" className="rp-table__btn" onClick={(e) => (e.stopPropagation(), onFocus(r.n))} aria-pressed={focused}>
+                <button
+                  type="button"
+                  className="rp-table__btn"
+                  onClick={(e) => (e.stopPropagation(), onFocus(r.n))}
+                  aria-pressed={focused}
+                  tabIndex={focused ? 0 : -1}
+                  data-roving
+                >
                   <span className="rp-table__code">{r.code}</span>
                   {density === "full" && <span className="rp-table__name">{r.name}</span>}
                 </button>

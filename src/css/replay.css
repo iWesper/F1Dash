@@ -71,6 +71,9 @@
   align-items: center;
   gap: var(--sp-3);
 }
+/* Phones: the focused car in one line above the timeline, so picking a driver
+   anywhere on the page shows its effect without scrolling. */
+.rp-focusline { display: none; }
 .rp-timeline__speedstep { display: none; min-width: 44px; justify-content: center; }
 .rp-timeline__keys { width: 30px; color: var(--text-dim); }
 .rp-timeline__readout { font-size: var(--fs-sm); color: var(--text-dim); white-space: nowrap; min-width: 7ch; text-align: right; }
@@ -316,6 +319,19 @@
   /* One row: play, a speed button that steps through the speeds, the scrubber, the clock. */
   .rp-timeline { grid-template-columns: auto auto minmax(0, 1fr) auto; gap: var(--sp-2); }
   .rp-timeline__speed, .rp-timeline__keys { display: none; }
+  .rp-focusline {
+    display: flex;
+    align-items: baseline;
+    gap: var(--sp-3);
+    margin-bottom: var(--sp-2);
+    padding-left: var(--sp-2);
+    box-shadow: inset 3px 0 0 var(--team);
+    font-size: var(--fs-xs);
+    color: var(--text-dim);
+    white-space: nowrap;
+    overflow: hidden;
+  }
+  .rp-focusline__code { font-weight: 700; color: var(--text); }
   .rp-timeline__speedstep { display: inline-flex; }
   .rp-timeline__skip { grid-column: 1 / -1; grid-row: 2; justify-self: start; }
 
@@ -349,10 +365,9 @@
 .rp-strat__row { display: grid; grid-template-columns: var(--rp-strat-code) minmax(0, 1fr); align-items: center; height: 14px; }
 .rp-strat__code { background: none; border: none; padding: 0 0 0 var(--sp-2); box-shadow: inset 3px 0 0 var(--team); color: var(--text-dim); font: inherit; font-weight: 700; text-align: left; cursor: pointer; height: 100%; }
 .rp-strat__code:focus-visible { outline: 2px solid var(--text); outline-offset: 1px; border-radius: var(--r-sm); }
-.rp-strat__row.is-focus .rp-strat__code { color: var(--text); }
+.rp-strat__row.is-focus .rp-strat__code { color: var(--text); background: var(--surface-3); }
 .rp-strat__row.is-out { opacity: 0.45; }
 .rp-strat__lane { position: relative; height: 8px; background: var(--surface-2); border-radius: 1px; }
-.rp-strat__row.is-focus .rp-strat__lane { box-shadow: 0 0 0 1px var(--line-strong); }
 .rp-strat__stint { position: absolute; top: 0; bottom: 0; border-radius: 1px; background: var(--text-faint); }
 .rp-strat__stint--soft { background: var(--tyre-soft); }
 .rp-strat__stint--medium { background: var(--tyre-medium); }

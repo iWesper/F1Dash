@@ -2,7 +2,7 @@
 // driver's telemetry, race control and weather.
 
 import { useEffect, useRef } from "react";
-import { fmtLap } from "../../replay/model";
+import { fmtGap, fmtLap } from "../../replay/model";
 
 const COMPOUND = { SOFT: "S", MEDIUM: "M", HARD: "H", INTERMEDIATE: "I", WET: "W" };
 
@@ -143,7 +143,8 @@ function SectorFacts({ row }) {
  */
 export function TelemetryReadout({ row, tele, status, big = false }) {
   if (!row) return null;
-  if (status === "none") {
+  // A retired car's last sample freezes (often full throttle and brake at once), so drop the gauges.
+  if (status === "none" || row.retired) {
     return (
       <div className="rp-tele">
         <dl className="rp-tele__facts">
@@ -155,7 +156,9 @@ export function TelemetryReadout({ row, tele, status, big = false }) {
           <TrapFact row={row} />
           <PassFacts row={row} />
         </dl>
-        <p className="panel__note rp-tele__note">Speed, pedals and gear weren't processed for this session.</p>
+        <p className="panel__note rp-tele__note">
+          {row.retired ? `Retired${row.lap ? ` on lap ${row.lap}` : ""}.` : "Speed, pedals and gear weren't processed for this session."}
+        </p>
       </div>
     );
   }
@@ -225,12 +228,51 @@ export function Weather({ w }) {
   );
 }
 
+/**
+ * The focused car in one line, for phones (shown above the timeline). The
+ * full readout further down the page carries the same data for assistive
+ * tech, so this one is hidden from it.
+ */
+export function FocusLine({ row, tele }) {
+  if (!row) return null;
+  return (
+    <p className="rp-focusline mono" style={{ "--team": row.colour }} aria-hidden="true">
+      <span className="rp-focusline__code">{row.code}</span>
+      <span>{row.rank ? `P${row.rank}` : "Out"}</span>
+      {row.rank > 1 && <span>{fmtGap(row)}</span>}
+      {!row.retired && tele && (
+        <>
+          <span>{tele.speed} km/h</span>
+          <span>Gear {tele.gear || "N"}</span>
+        </>
+      )}
+    </p>
+  );
+}
+
+/**
+ * Arrow-key movement inside a list of driver buttons, so a 20-car list is one
+ * Tab stop (the focused driver's button) rather than twenty. Put it on the
+ * list's container; the buttons carry data-roving.
+ */
+export function rovingKeys(e) {
+  if (!["ArrowUp", "ArrowDown", "Home", "End"].includes(e.key)) return;
+  const items = [...e.currentTarget.querySelectorAll("[data-roving]")];
+  const i = items.indexOf(document.activeElement);
+  if (i < 0) return;
+  e.preventDefault();
+  const last = items.length - 1;
+  const next = e.key === "Home" ? 0 : e.key === "End" ? last : Math.max(0, Math.min(last, i + (e.key === "ArrowDown" ? 1 : -1)));
+  items[next].focus();
+}
+
 const KEYS = [
   [["Space"], "Play or pause"],
   [["←", "→"], "Back or forward 5 seconds"],
   [["Shift", "←", "→"], "Back or forward one lap"],
   [["[", "]"], "Slower or faster"],
   [["F"], "Follow the focused car"],
+  [["↑", "↓"], "Move between drivers in a list"],
   [["?"], "Show this list"],
 ];
 

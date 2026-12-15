@@ -22,8 +22,10 @@ const jolpica = async (path, opts) => {
   return getJson(`${BASE}${path}`, opts);
 };
 
-export const fetchSchedule = async ({ signal }) =>
-  races(await jolpica(`/current.json`, { signal, params: { limit: 100 } }));
+export const fetchSchedule = async ({ signal }) => races(await jolpica(`/current.json`, { signal, params: { limit: 100 } }));
+
+/** Every round of a past or current season (races carry a `Sprint` key on sprint weekends). */
+export const fetchSeasonSchedule = async (season, { signal }) => races(await jolpica(`/${season}.json`, { signal, params: { limit: 100 } }));
 
 /** Next race, or the season's last race when there's nothing left to run. */
 export const fetchNextRace = async ({ signal }) => {
@@ -103,11 +105,7 @@ export const fetchDriver = async (driverId, { signal }) => {
   const total = Number(firstPage.MRData.total);
   const offsets = [];
   for (let offset = PAGE; offset < total; offset += PAGE) offsets.push(offset);
-  const rest = await Promise.all(
-    offsets.map((offset) =>
-      jolpica(resultsUrl, { signal, params: { limit: PAGE, offset } })
-    )
-  );
+  const rest = await Promise.all(offsets.map((offset) => jolpica(resultsUrl, { signal, params: { limit: PAGE, offset } })));
 
   return {
     driver,

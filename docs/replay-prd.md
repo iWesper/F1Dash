@@ -56,7 +56,10 @@ video, for any race with positional data.
   later.
 - Entry points: `/replay` index, "Replay" on past races in `Calendar` and on
   `LastRace`, replays in the `/` search palette.
-- "Not processed yet" state for finished races that are not baked yet.
+- "Not processed yet" state for finished races that are not baked yet. The
+  season calendar tells it apart from a weekend without a sprint, a round
+  that doesn't exist, a race still to come, and a race whose processing
+  failed (retried daily).
 
 ### Out (v1)
 
@@ -154,7 +157,11 @@ driver for telemetry.
 
 ### Accessibility
 
-- Timing tower is a semantic `<table>`, not a live region.
+- Timing tower is a semantic `<table>`, not a live region. Driver lists
+  (tower, strategy chart) are one Tab stop each; arrow keys move between
+  drivers.
+- Phones show the focused car in one line above the timeline, so choosing a
+  driver anywhere on the page has a visible effect.
 - "Read race state" reads the current race state on demand (an icon button
   on phones, never hidden).
 - Race control messages go to a polite live region only at 1–2×.

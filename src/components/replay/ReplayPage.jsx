@@ -7,13 +7,15 @@ import { Link, useParams, useSearchParams } from "react-router";
 import { FaVolumeHigh } from "react-icons/fa6";
 import { useQuery } from "@tanstack/react-query";
 import { NotFoundError } from "../../api/http";
+import { fetchSeasonSchedule } from "../../api/f1";
+import { raceStart } from "../../utils/race";
 import { SPEEDS } from "../../replay/clock";
 import { createModel, fmtGap, frameAt, raceControlAt, telemetryAt } from "../../replay/model";
 import { FIRST_REPLAY_SEASON, replayPath, useReplayIndex } from "../../replay/catalog";
 import { fetchManifest, fetchPositions, fetchTelemetry } from "../../replay/source";
 import { sectorBoundaries, trackGeometry } from "../../replay/track";
 import { QueryError, State } from "../State";
-import { FLAG_LABEL, KeysDialog, RaceStatus } from "./ReplayParts";
+import { FLAG_LABEL, FocusLine, KeysDialog, RaceStatus } from "./ReplayParts";
 import { Timeline } from "./Timeline";
 import { useClockState, useReplayClock } from "./useReplayClock";
 import { VIEWS } from "./ReplayViews";
@@ -255,6 +257,7 @@ function Replay({ manifest, positions, season, round, kind }) {
       <Component {...props} />
 
       <div className="rp-dock">
+        <FocusLine row={focusRow} tele={tele} />
         <Timeline model={model} clock={clock} state={state} frame={frame} focus={focus} onKeys={() => setKeysOpen(true)} />
       </div>
       <KeysDialog open={keysOpen} onClose={() => setKeysOpen(false)} />
@@ -274,6 +277,48 @@ function Message({ children }) {
     <main className="page" id="main">
       <section className="panel state-panel">{children}</section>
     </main>
+  );
+}
+
+/**
+ * No file for this session. The season's calendar says why: the round doesn't
+ * exist, the weekend had no sprint, the race hasn't run yet, or it simply
+ * hasn't been processed. Until the calendar answers, assume the last.
+ */
+function NoReplay({ season, round, kind }) {
+  const schedule = useQuery({
+    queryKey: ["schedule", season],
+    queryFn: ({ signal }) => fetchSeasonSchedule(season, { signal }),
+    staleTime: 60 * 60 * 1000,
+  });
+  const races = schedule.data;
+  const race = races?.find((r) => Number(r.round) === round);
+  const calendar = { label: "Season calendar", to: "/calendar" };
+  let title = "Replay not ready yet";
+  let body = "Replays are processed once a day, usually within 24 hours of the chequered flag.";
+  let action = { label: "All replays", to: `/replay?season=${season}` };
+  if (races && !race) {
+    title = `No round ${round} in ${season}`;
+    body = races.length ? `The ${season} season has ${races.length} rounds.` : `There's no ${season} calendar yet.`;
+  } else if (race && kind === "sprint" && !race.Sprint) {
+    title = "No sprint this weekend";
+    body = `The ${season} ${race.raceName} had no sprint race.`;
+    action = { label: "Replay the race", to: replayPath({ season, round, kind: "race" }) };
+  } else if (race && raceStart(race) > new Date()) {
+    title = "This race hasn't happened yet";
+    body = `The replay appears within a day of the ${race.raceName}.`;
+    action = calendar;
+  } else if (race && Date.now() - raceStart(race) > 2 * 86400e3) {
+    // Well past the usual delay: processing failed, and the daily run retries it.
+    title = "Replay not available";
+    body = `The ${season} ${race.raceName} hasn't been processed. Missing races are retried every day, so check back tomorrow.`;
+  }
+  return (
+    <Message>
+      <State kind="empty" title={title} action={action}>
+        {body}
+      </State>
+    </Message>
   );
 }
 
@@ -318,15 +363,7 @@ export default function ReplayPage() {
     );
   }
   const error = manifestQuery.error ?? positionsQuery.error;
-  if (error instanceof NotFoundError) {
-    return (
-      <Message>
-        <State kind="empty" title="Replay not ready yet" action={{ label: "Season calendar", to: "/calendar" }}>
-          Replays are processed once a day, usually within 24 hours of the chequered flag. Races that haven't happened yet have no replay.
-        </State>
-      </Message>
-    );
-  }
+  if (error instanceof NotFoundError) return <NoReplay season={season} round={round} kind={kind} />;
   if (error) {
     return (
       <Message>

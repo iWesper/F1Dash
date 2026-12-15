@@ -1,4 +1,5 @@
 import { stintsUpTo } from "../../replay/model";
+import { rovingKeys } from "./ReplayParts";
 
 const NAME = { SOFT: "Soft", MEDIUM: "Medium", HARD: "Hard", INTERMEDIATE: "Intermediate", WET: "Wet" };
 const nameOf = (c) => NAME[c] ?? "Unknown";
@@ -15,10 +16,17 @@ export function StrategyChart({ model, frame, focus, onFocus }) {
 
   return (
     <div className="rp-strat">
-      <ol className="rp-strat__rows">
+      <ol className="rp-strat__rows" onKeyDown={rovingKeys}>
         {rows.map(({ r, stints }) => (
           <li key={r.n} className={`rp-strat__row ${r.n === focus ? "is-focus" : ""} ${r.retired ? "is-out" : ""}`} style={{ "--team": r.colour }}>
-            <button type="button" className="rp-strat__code" onClick={() => onFocus(r.n)} aria-pressed={r.n === focus}>
+            <button
+              type="button"
+              className="rp-strat__code"
+              onClick={() => onFocus(r.n)}
+              aria-pressed={r.n === focus}
+              tabIndex={r.n === focus ? 0 : -1}
+              data-roving
+            >
               {r.code}
             </button>
             <span className="rp-strat__lane" aria-hidden="true">
