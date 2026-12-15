@@ -169,7 +169,9 @@ driver for telemetry.
    actions on past races in `Calendar` and `LastRace`, replays in search.
 5. **Data layers (OpenF1 only):** purple/green sectors (done: S1–S3 and
    last-lap colours in the tables and the focused-driver panel, sector
-   boundaries on the map), overtakes on the timeline and map, tyre strategy chart, rain bands on
+   boundaries on the map), overtakes (done: on-track passes only, as a
+   count in the Timing view and the driver panel, marks on the timeline
+   and a ring on the map) on the timeline and map, tyre strategy chart, rain bands on
    the timeline, DRS zones (up to 2025; the 2026 rules removed DRS) and
    speed traps.
 

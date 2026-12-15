@@ -97,6 +97,21 @@ export function SectorTime({ sectors, i }) {
   );
 }
 
+/** On-track passes made and suffered so far; absent for sessions without overtake data. */
+function PassFacts({ row }) {
+  if (!row.passes) return null;
+  return (
+    <div>
+      <dt className="label">Overtakes</dt>
+      <dd className="mono">
+        <span className={row.passes.made ? "up" : ""}>{row.passes.made} made</span>
+        <span className="rp-tele__sep"> · </span>
+        {row.passes.lost} lost
+      </dd>
+    </div>
+  );
+}
+
 function SectorFacts({ row }) {
   return (
     <div>
@@ -125,6 +140,7 @@ export function TelemetryReadout({ row, tele, status, big = false }) {
             <dd className={`mono ${bestClass(row.lastLapStatus)}`}>{fmtLap(row.lastLap)}</dd>
           </div>
           <SectorFacts row={row} />
+          <PassFacts row={row} />
         </dl>
         <p className="panel__note rp-tele__note">Speed, pedals and gear weren't processed for this session.</p>
       </div>
@@ -159,6 +175,7 @@ export function TelemetryReadout({ row, tele, status, big = false }) {
           <dd className={`mono ${bestClass(row.lastLapStatus)}`}>{fmtLap(row.lastLap)}</dd>
         </div>
         <SectorFacts row={row} />
+        <PassFacts row={row} />
       </dl>
       {status === "error" && <p className="panel__note rp-tele__note">Car data didn't load.</p>}
     </div>

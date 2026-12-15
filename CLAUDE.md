@@ -180,6 +180,14 @@ CC BY-NC-SA 4.0) is far too slow and heavy to call from the browser
   previous lap is shown dimmed. Map boundaries come from
   `sectorBoundaries` in `track.js`: the median point where cars were when
   their sector times stopped.
+- Overtakes: the bake stores OpenF1's `overtakes` log as is (empty when a
+  session has none; sessions baked before it have no `overtakes` key and
+  the UI hides passes). The log also lists swaps from pit stops,
+  retirements and neutralisations, so `classifyOvertakes` in `model.js`
+  keeps a pass only under green, with no pit stop for either car around
+  it, the passed car not about to retire, and the passed car moving at
+  70%+ of the passer's speed (that last check catches pit-lane swaps the
+  pit times miss, and stricken cars). Roughly half the log survives.
 - Elevation: OpenF1's `z` is altitude in decimetres (checked against real
   relief: Monaco ~42 m, Silverstone ~11 m) with zero dropouts. Its zero is
   arbitrary per circuit (Yas Marina reads below it), so the UI shows only

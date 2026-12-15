@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef } from "react";
 import { FaArrowRotateLeft, FaArrowRotateRight } from "react-icons/fa6";
 import { fitView, makeView, PITCH_3D, PITCH_RANGE, project } from "../../replay/track";
+import { lastIndexAtOrBefore } from "../../replay/model";
 
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 const easeOut = (t) => 1 - (1 - t) ** 3;
@@ -81,6 +82,7 @@ export function TrackCanvas({
         wall: "--surface-2",
         ground: "--line",
         text: "--text",
+        pass: "--green",
         dim: "--text-dim",
         bg: "--surface-1",
         font: "--font-mono",
@@ -287,13 +289,18 @@ export function TrackCanvas({
       }
 
       const focusN = live.current.focus;
+      // Cars that just made an on-track pass get a ring. The window scales
+      // with playback speed so the ring stays on screen about 1.5 s at 4×+.
+      const passWindow = Math.max(6, replay.clock.speed * 1.5);
+      const passing = new Set();
+      for (let i = lastIndexAtOrBefore(model.overtakes, t); i >= 0 && model.overtakes[i].t > t - passWindow; i--) passing.add(model.overtakes[i].driver);
       const cars = [];
       for (const d of manifest.drivers) {
         if (manifest.retired[d.number] != null && t > manifest.retired[d.number] + 20) continue;
         const p = carAt(d.number, t);
         if (!p) continue;
         const [px, py, depth] = project(view, p.x, p.y, is3d ? carZ(d.number, t) : 0);
-        cars.push({ d, px, py, depth, focused: d.number === focusN });
+        cars.push({ d, px, py, depth, focused: d.number === focusN, passed: passing.has(d.number) });
       }
       // Far cars first; the focused car always on top.
       cars.sort((a, b) => a.focused - b.focused || b.depth - a.depth);
@@ -310,7 +317,14 @@ export function TrackCanvas({
       }
       ctx.font = `600 10px ${colours.font}`;
       ctx.textBaseline = "middle";
-      for (const { d, px, py, focused } of cars) {
+      for (const { d, px, py, focused, passed } of cars) {
+        if (passed) {
+          ctx.beginPath();
+          ctx.arc(px, py, focused ? 10.5 : 9, 0, Math.PI * 2);
+          ctx.strokeStyle = colours.pass;
+          ctx.lineWidth = 2;
+          ctx.stroke();
+        }
         ctx.beginPath();
         ctx.arc(px, py, focused ? 6.5 : 5, 0, Math.PI * 2);
         ctx.fillStyle = d.colour ?? colours.dim;

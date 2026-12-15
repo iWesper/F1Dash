@@ -54,6 +54,8 @@
 .rp-tick { position: absolute; top: 2px; bottom: 2px; width: 1px; background: var(--surface-1); }
 .rp-tick--major { top: -4px; bottom: -4px; background: var(--text-faint); }
 .rp-tick--start { top: -6px; bottom: -6px; width: 2px; background: var(--text); }
+.rp-passmark { position: absolute; bottom: -6px; width: 2px; height: 4px; margin-left: -1px; background: var(--text-faint); }
+.rp-passmark--made { background: var(--green); }
 .rp-pitmark { position: absolute; top: -7px; width: 6px; height: 6px; margin-left: -3px; border-radius: 50%; background: var(--text-dim); }
 .rp-scrub input[type="range"] {
   position: absolute;
@@ -175,6 +177,7 @@
 .rp-tele__facts dd { margin: 0; font-size: var(--fs-sm); font-weight: 600; }
 .rp-tele__note { grid-column: 1 / -1; }
 .rp-tele__facts .rp-tele__sectors { display: flex; gap: var(--sp-3); }
+.rp-tele__sep { color: var(--text-faint); }
 
 .rp-rc { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
 .rp-rc li { display: grid; grid-template-columns: 4ch minmax(0, 1fr); gap: var(--sp-2); padding: 6px var(--sp-2); background: var(--surface-2); border-radius: var(--r-sm); font-size: var(--fs-sm); }
@@ -291,7 +294,7 @@
   .rp-tm__rail { grid-template-columns: minmax(0, 1fr); }
   .rp-tm__map { height: 42vh; }
   .rp-table--full .rp-col-int, .rp-table--full .rp-col-pits, .rp-table--full .rp-table__name, .rp-table--full .rp-table__team { display: none; }
-  .rp-table--full .rp-col-last, .rp-table--full .rp-col-sector { display: none; }
+  .rp-table--full .rp-col-last, .rp-table--full .rp-col-sector, .rp-table--full .rp-col-passes { display: none; }
 }
 
 /* The focused-car readout keeps speed and gear together at every width. */

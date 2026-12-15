@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createClock } from "./clock.js";
 import { GAP_MAX, GAP_NONE } from "./format.js";
-import { bestTimeline, catmullRom, createModel, fmtClock, fmtGap, frameAt, lastIndexAtOrBefore, raceControlAt, sectorEntries, telemetryAt } from "./model.js";
+import { bestTimeline, catmullRom, classifyOvertakes, createModel, fmtClock, fmtGap, frameAt, lastIndexAtOrBefore, raceControlAt, sectorEntries, telemetryAt } from "./model.js";
 import { exaggerationFor, fitView, makeView, nearestVertex, project, sectorBoundaries, trackGeometry } from "./track.js";
 
 // Two cars on a 4 Hz clock for 20 s; gaps and altitude at 1 Hz.
@@ -373,5 +373,25 @@ describe("sectorBoundaries", () => {
     laps[8] = [[1, 0, 90, 0, 6, null, null]]; // S2 missing
     const carAt = (n, t) => (n === 8 ? { x: 600, y: 5000 } : { x: t * 100, y: 0 }); // car 8 is far off the line
     expect(sectorBoundaries(geo, laps, carAt)).toEqual([6, 16]);
+  });
+});
+
+describe("classifyOvertakes", () => {
+  // Cars run along x at 50 units/s, except car 9 which crawls (pit lane, damage).
+  const carAt = (n, t) => ({ x: t * (n === 9 ? 10 : 50), y: 0 });
+  const base = { periods: [{ type: "SC", start: 100, end: 200 }], pits: [{ driver: 7, t: 290 }], retired: { 8: 410 } };
+  const pass = (t, driver, passed) => ({ t, driver, passed, position: 3 });
+
+  it("keeps green-flag passes between cars at racing speed", () => {
+    expect(classifyOvertakes({ ...base, overtakes: [pass(50, 1, 2)] }, carAt)).toHaveLength(1);
+  });
+
+  it("drops swaps under neutralisation, around pit stops, before a retirement or past a slow car", () => {
+    const overtakes = [pass(150, 1, 2), pass(300, 1, 7), pass(350, 7, 1), pass(400, 1, 8), pass(500, 1, 9)];
+    expect(classifyOvertakes({ ...base, overtakes }, carAt)).toEqual([]);
+  });
+
+  it("copes with sessions baked before overtakes existed", () => {
+    expect(classifyOvertakes(base, carAt)).toEqual([]);
   });
 });

@@ -32,6 +32,29 @@ export const lastIndexAtOrBefore = (rows, t, key = (r) => r.t) => {
  * compared only with the same `key` (a sector number, or 0 for laps).
  * Returns the entries sorted by t with `status` filled in.
  */
+/**
+ * On-track passes from OpenF1's overtake log, which also lists every
+ * position swap from pit stops, retirements and neutralisations. A pass is
+ * kept when it happens under green, neither car pits around it, the passed
+ * car isn't about to retire, and the passed car was moving at least 70% of
+ * the passing car's speed (pit-lane swaps and stricken cars fail that).
+ */
+export function classifyOvertakes(manifest, carAt) {
+  const list = manifest.overtakes ?? [];
+  const speed = (n, t) => {
+    const a = carAt(n, t - 2);
+    const b = carAt(n, t + 2);
+    return a && b ? Math.hypot(b.x - a.x, b.y - a.y) : 0;
+  };
+  const pitsNear = (n, t) => manifest.pits.some((p) => p.driver === n && t > p.t - 20 && t < p.t + 90);
+  return list.filter(({ t, driver, passed }) => {
+    if (manifest.periods.some((p) => t >= p.start && t <= p.end)) return false;
+    if (manifest.retired[passed] != null && manifest.retired[passed] < t + 120) return false;
+    if (pitsNear(driver, t) || pitsNear(passed, t)) return false;
+    return speed(passed, t) >= 0.7 * speed(driver, t);
+  });
+}
+
 export function bestTimeline(entries) {
   const sorted = [...entries].sort((a, b) => a.t - b.t);
   const overall = new Map();
@@ -162,6 +185,15 @@ export function createModel(manifest, positions) {
     const ys = [k - 1, k, k + 1, k + 2].map((j) => sample(arrays.y, di, j));
     return { x: catmullRom(...xs, a), y: catmullRom(...ys, a) };
   };
+  // On-track passes, overall and per driver (made and suffered).
+  const overtakes = classifyOvertakes(manifest, carAt);
+  const passesMade = groupBy(overtakes, "driver");
+  const passesLost = groupBy(overtakes, "passed");
+  /** On-track passes made and suffered by driver n up to time t. */
+  const passesAt = (n, t) => ({
+    made: lastIndexAtOrBefore(passesMade.get(n) ?? [], t) + 1,
+    lost: lastIndexAtOrBefore(passesLost.get(n) ?? [], t) + 1,
+  });
 
   /** Linear interpolation on a 1 Hz per-driver stream; returns [v0, v1, a] or null. */
   const slowPair = (array, di, t) => {
@@ -219,6 +251,11 @@ export function createModel(manifest, positions) {
     startPos,
     sectorsAt,
     lastLapStatus,
+    overtakes,
+    passesMade,
+    passesLost,
+    passesAt,
+    hasOvertakes: Array.isArray(manifest.overtakes),
     carAt,
     gapAt,
     carZ,
@@ -269,6 +306,7 @@ export function frameAt(model, t) {
       lastLap,
       lastLapStatus: lastLap ? model.lastLapStatus(n, t) : null,
       sectors: model.sectorsAt(n, t),
+      passes: model.hasOvertakes ? model.passesAt(n, t) : null,
       compound: stint?.compound ?? null,
       tyreAge: stint ? (stint.ageAtStart ?? 0) + Math.max(0, atLap - stint.lapStart) : null,
       pits: pitList.filter((p) => p.t <= t).length,

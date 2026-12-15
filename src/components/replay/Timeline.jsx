@@ -4,7 +4,8 @@ import { fmtClock } from "../../replay/model";
 
 /**
  * Play/pause, speed and a scrubber marked with lap ticks, neutralisation
- * bands and the focused driver's pit stops. Time on the slider is linear:
+ * bands and the focused driver's pit stops (above) and on-track passes
+ * (below: made in green, suffered in grey). Time on the slider is linear:
  * red-flag stoppages keep their real length and get a skip button instead.
  */
 export function Timeline({ model, clock, state, frame, focus, compact = false }) {
@@ -15,6 +16,8 @@ export function Timeline({ model, clock, state, frame, focus, compact = false })
   const red = manifest.periods.find((p) => p.type === "RED" && time >= p.start && time < p.end);
   const beforeStart = time < model.start - 1;
   const pits = (model.pitsBy.get(focus) ?? []).filter((p) => p.t <= end);
+  const made = model.passesMade.get(focus) ?? [];
+  const lost = model.passesLost.get(focus) ?? [];
   const clockText = fmtClock(time - model.start);
 
   return (
@@ -41,6 +44,12 @@ export function Timeline({ model, clock, state, frame, focus, compact = false })
           <span className="rp-tick rp-tick--start" style={{ left: pct(model.start) }} />
           {pits.map((p) => (
             <span key={p.t} className="rp-pitmark" style={{ left: pct(p.t) }} />
+          ))}
+          {made.map((o) => (
+            <span key={`m${o.t}${o.passed}`} className="rp-passmark rp-passmark--made" style={{ left: pct(o.t) }} />
+          ))}
+          {lost.map((o) => (
+            <span key={`l${o.t}${o.driver}`} className="rp-passmark" style={{ left: pct(o.t) }} />
           ))}
         </div>
         <input

@@ -163,7 +163,7 @@ export const bakeSession = async (
   const key = session.session_key;
   const get = (endpoint, extra = {}) => client.openf1(endpoint, { session_key: key, ...extra });
 
-  const [drivers, laps, position, pits, stints, raceControl, weather, results] = await Promise.all([
+  const [drivers, laps, position, pits, stints, raceControl, weather, results, overtakes] = await Promise.all([
     get("drivers"),
     get("laps"),
     get("position"),
@@ -172,6 +172,7 @@ export const bakeSession = async (
     get("race_control"),
     get("weather"),
     get("session_result"),
+    get("overtakes"), // missing for some sessions: then empty
   ]);
   if (!laps.length) throw new Error("No lap data");
 
@@ -497,6 +498,17 @@ export const bakeSession = async (
         stopS: p.stop_duration ?? null,
       }))
       .filter((p) => inWindow(p.t)),
+    // Every position swap OpenF1 logs, pit-stop swaps included; the viewer
+    // keeps only on-track passes (see classifyOvertakes in model.js).
+    overtakes: overtakes
+      .map((o) => ({
+        t: round3(relS(o.date, t0Ms)),
+        driver: o.overtaking_driver_number,
+        passed: o.overtaken_driver_number,
+        position: o.position ?? null,
+      }))
+      .filter((o) => inWindow(o.t))
+      .sort((a, b) => a.t - b.t),
     raceControl: raceControl
       .map((m) => ({
         t: round3(relS(m.date, t0Ms)),

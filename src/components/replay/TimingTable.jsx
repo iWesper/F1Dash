@@ -10,7 +10,7 @@ import { bestClass, SectorStrip, SectorTime, Tyre } from "./ReplayParts";
 const COLUMNS = {
   compact: ["gap"],
   tower: ["gap", "interval", "last", "sectors", "tyre", "pits"],
-  full: ["gained", "gap", "interval", "s1", "s2", "s3", "last", "tyre", "pits"],
+  full: ["gained", "passes", "gap", "interval", "s1", "s2", "s3", "last", "tyre", "pits"],
 };
 
 function Gained({ n }) {
@@ -32,6 +32,7 @@ function Gained({ n }) {
  */
 export function TimingTable({ frame, focus, onFocus, density = "tower", className = "" }) {
   const cols = new Set(COLUMNS[density]);
+  if (!frame.rows.some((r) => r.passes)) cols.delete("passes"); // session baked without overtakes
   return (
     <table className={`rp-table rp-table--${density} ${className}`}>
       <caption className="visually-hidden">
@@ -48,6 +49,11 @@ export function TimingTable({ frame, focus, onFocus, density = "tower", classNam
           {cols.has("gained") && (
             <th scope="col" className="label num">
               <abbr title="Places gained since the start">+/−</abbr>
+            </th>
+          )}
+          {cols.has("passes") && (
+            <th scope="col" className="label num rp-col-passes">
+              <abbr title="On-track overtakes made">Passes</abbr>
             </th>
           )}
           {cols.has("gap") && (
@@ -109,6 +115,7 @@ export function TimingTable({ frame, focus, onFocus, density = "tower", classNam
                   <Gained n={r.gained} />
                 </td>
               )}
+              {cols.has("passes") && <td className="mono num rp-table__faint rp-col-passes">{r.passes?.made || "–"}</td>}
               {cols.has("gap") && <td className="mono num">{fmtGap(r)}</td>}
               {cols.has("interval") && <td className="mono num rp-table__faint rp-col-int">{fmtInterval(r)}</td>}
               {[0, 1, 2].map(
