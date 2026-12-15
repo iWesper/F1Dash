@@ -55,6 +55,25 @@ export function classifyOvertakes(manifest, carAt) {
   });
 }
 
+/**
+ * A driver's stints as far as lap `lap`, for the strategy chart: stints
+ * that haven't started are left out and the current one is cut at `lap`,
+ * so the chart never shows a stop before it happens. `from` and `to` are
+ * lap boundaries (stint on laps 1–18 → from 0, to 18).
+ */
+export function stintsUpTo(stints, lap) {
+  return stints
+    .filter((s) => s.lapStart <= lap)
+    .sort((a, b) => a.lapStart - b.lapStart)
+    .map((s) => ({
+      compound: s.compound,
+      from: s.lapStart - 1,
+      to: Math.min(s.lapEnd ?? lap, lap),
+      used: (s.ageAtStart ?? 0) > 0,
+      current: s.lapEnd == null || s.lapEnd >= lap,
+    }));
+}
+
 export function bestTimeline(entries) {
   const sorted = [...entries].sort((a, b) => a.t - b.t);
   const overall = new Map();

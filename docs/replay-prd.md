@@ -171,9 +171,10 @@ driver for telemetry.
    last-lap colours in the tables and the focused-driver panel, sector
    boundaries on the map), overtakes (done: on-track passes only, as a
    count in the Timing view and the driver panel, marks on the timeline
-   and a ring on the map) on the timeline and map, tyre strategy chart, rain bands on
-   the timeline, DRS zones (up to 2025; the 2026 rules removed DRS) and
-   speed traps.
+   and a ring on the map), tyre strategy chart (done: Timing and Broadcast
+   views, laps driven so far only, used sets outlined), rain bands on the
+   timeline, DRS zones (up to 2025; the 2026 rules removed DRS) and speed
+   traps.
 
 ### Layout
 

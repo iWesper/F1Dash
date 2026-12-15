@@ -1,7 +1,20 @@
 import { describe, expect, it } from "vitest";
 import { createClock } from "./clock.js";
 import { GAP_MAX, GAP_NONE } from "./format.js";
-import { bestTimeline, catmullRom, classifyOvertakes, createModel, fmtClock, fmtGap, frameAt, lastIndexAtOrBefore, raceControlAt, sectorEntries, telemetryAt } from "./model.js";
+import {
+  bestTimeline,
+  catmullRom,
+  classifyOvertakes,
+  stintsUpTo,
+  createModel,
+  fmtClock,
+  fmtGap,
+  frameAt,
+  lastIndexAtOrBefore,
+  raceControlAt,
+  sectorEntries,
+  telemetryAt,
+} from "./model.js";
 import { exaggerationFor, fitView, makeView, nearestVertex, project, sectorBoundaries, trackGeometry } from "./track.js";
 
 // Two cars on a 4 Hz clock for 20 s; gaps and altitude at 1 Hz.
@@ -393,5 +406,23 @@ describe("classifyOvertakes", () => {
 
   it("copes with sessions baked before overtakes existed", () => {
     expect(classifyOvertakes(base, carAt)).toEqual([]);
+  });
+});
+
+describe("stintsUpTo", () => {
+  const stints = [
+    { compound: "HARD", lapStart: 19, lapEnd: 44, ageAtStart: 3 },
+    { compound: "MEDIUM", lapStart: 1, lapEnd: 18, ageAtStart: 0 },
+  ];
+
+  it("cuts the current stint at the lap reached and hides stints still to come", () => {
+    expect(stintsUpTo(stints, 10)).toEqual([{ compound: "MEDIUM", from: 0, to: 10, used: false, current: true }]);
+  });
+
+  it("orders stints and marks used sets", () => {
+    expect(stintsUpTo(stints, 25)).toEqual([
+      { compound: "MEDIUM", from: 0, to: 18, used: false, current: false },
+      { compound: "HARD", from: 18, to: 25, used: true, current: true },
+    ]);
   });
 });

@@ -7,6 +7,7 @@ import { fmtLap } from "../../replay/model";
 import { ElevationProfile } from "./ElevationProfile";
 import { RaceControlList, TelemetryReadout, Tyre, Weather } from "./ReplayParts";
 import { TimingTable } from "./TimingTable";
+import { StrategyChart } from "./StrategyChart";
 import { TrackCanvas } from "./TrackCanvas";
 
 function DriverHead({ row, as: H = "h2" }) {
@@ -109,8 +110,26 @@ export function BroadcastView(p) {
           </header>
           <RaceControlList messages={p.raceControl} limit={6} />
         </section>
+        <StrategyPanel {...p} id="rp-bv-strat" />
       </div>
     </div>
+  );
+}
+
+function StrategyPanel({ id, ...p }) {
+  if (!p.model.manifest.stints.length) return null;
+  return (
+    <section className="panel rp-strat-panel" aria-labelledby={id}>
+      <header className="panel__head">
+        <div>
+          <h2 className="panel__title" id={id}>
+            Tyre strategy
+          </h2>
+          <p className="rp-strat__key">Laps driven so far. Outlined bars are used sets.</p>
+        </div>
+      </header>
+      <StrategyChart model={p.model} frame={p.frame} focus={p.focus} onFocus={p.setFocus} />
+    </section>
   );
 }
 
@@ -119,17 +138,20 @@ export function TimingView(p) {
   const [showMap, setShowMap] = useState(false);
   return (
     <div className="rp-tm">
-      <section className="panel rp-tm__table" aria-labelledby="rp-tm-title">
-        <header className="panel__head">
-          <div>
-            <h2 className="panel__title" id="rp-tm-title">
-              Timing
-            </h2>
-            <FastestLap model={p.model} fastest={p.frame.fastest} />
-          </div>
-        </header>
-        <TimingTable frame={p.frame} focus={p.focus} onFocus={p.setFocus} density="full" />
-      </section>
+      <div className="rp-tm__main">
+        <section className="panel rp-tm__table" aria-labelledby="rp-tm-title">
+          <header className="panel__head">
+            <div>
+              <h2 className="panel__title" id="rp-tm-title">
+                Timing
+              </h2>
+              <FastestLap model={p.model} fastest={p.frame.fastest} />
+            </div>
+          </header>
+          <TimingTable frame={p.frame} focus={p.focus} onFocus={p.setFocus} density="full" />
+        </section>
+        <StrategyPanel {...p} id="rp-tm-strat" />
+      </div>
       <div className="rp-tm__rail">
         {/* On a phone the Track view is one tap away, so the map here starts hidden. */}
         {p.isPhone && (

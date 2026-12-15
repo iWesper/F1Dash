@@ -241,6 +241,7 @@
 .rp-bv__top, .rp-bv__detail { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: var(--sp-4); }
 .rp-bv__detail { margin-top: var(--sp-4); }
 .rp-bv__detail > * { grid-column: span 6; }
+.rp-bv__detail > .rp-strat-panel { grid-column: 1 / -1; }
 .rp-bv__map { grid-column: span 8; display: flex; flex-direction: column; min-height: clamp(420px, 62vh, 720px); }
 .rp-bv__canvas { flex: 1; height: auto; }
 .rp-bv__profile { padding: var(--sp-2) var(--sp-4) var(--sp-3); border-top: 1px solid var(--line); }
@@ -248,7 +249,7 @@
 
 /* ---- Timing view ------------------------------------------- */
 .rp-tm { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: var(--sp-4); align-items: start; }
-.rp-tm__table { grid-column: span 8; }
+.rp-tm__main { grid-column: span 8; display: flex; flex-direction: column; gap: var(--sp-4); min-width: 0; }
 .rp-tm__rail { grid-column: span 4; display: flex; flex-direction: column; gap: var(--sp-4); }
 .rp-tm__map { height: 300px; }
 .rp-tm__maptoggle { align-self: flex-start; }
@@ -260,7 +261,7 @@
   .rp-bv__map { grid-column: span 7; }
   .rp-bv__tower { grid-column: span 5; }
   .rp-table--tower .rp-col-int, .rp-table--tower .rp-col-pits { display: none; }
-  .rp-tm__table, .rp-tm__rail { grid-column: 1 / -1; }
+  .rp-tm__main, .rp-tm__rail { grid-column: 1 / -1; }
   .rp-tm__rail { display: grid; grid-template-columns: 1fr 1fr; }
   .rp-tm__map { grid-column: 1 / -1; }
 }
@@ -299,3 +300,30 @@
 
 /* The focused-car readout keeps speed and gear together at every width. */
 .rp-tv__hud .rp-tele { justify-content: start; column-gap: var(--sp-6); }
+
+/* ---- Tyre strategy ----------------------------------------- */
+.rp-strat { --rp-strat-code: 44px; position: relative; font-size: var(--fs-xs); }
+.rp-strat__rows { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 3px; }
+.rp-strat__row { display: grid; grid-template-columns: var(--rp-strat-code) minmax(0, 1fr); align-items: center; height: 14px; }
+.rp-strat__code { background: none; border: none; padding: 0 0 0 var(--sp-2); box-shadow: inset 3px 0 0 var(--team); color: var(--text-dim); font: inherit; font-weight: 700; text-align: left; cursor: pointer; height: 100%; }
+.rp-strat__code:focus-visible { outline: 2px solid var(--text); outline-offset: 1px; border-radius: var(--r-sm); }
+.rp-strat__row.is-focus .rp-strat__code { color: var(--text); }
+.rp-strat__row.is-out { opacity: 0.45; }
+.rp-strat__lane { position: relative; height: 8px; background: var(--surface-2); border-radius: 1px; }
+.rp-strat__row.is-focus .rp-strat__lane { box-shadow: 0 0 0 1px var(--line-strong); }
+.rp-strat__stint { position: absolute; top: 0; bottom: 0; border-radius: 1px; background: var(--text-faint); }
+.rp-strat__stint--soft { background: var(--tyre-soft); }
+.rp-strat__stint--medium { background: var(--tyre-medium); }
+.rp-strat__stint--hard { background: var(--tyre-hard); }
+.rp-strat__stint--intermediate { background: var(--tyre-inter); }
+.rp-strat__stint--wet { background: var(--tyre-wet); }
+/* A used set: the compound as an outline instead of a fill. */
+.rp-strat__stint.is-used { background: none; box-shadow: inset 0 0 0 1.5px var(--text-faint); }
+.rp-strat__stint--soft.is-used { box-shadow: inset 0 0 0 1.5px var(--tyre-soft); }
+.rp-strat__stint--medium.is-used { box-shadow: inset 0 0 0 1.5px var(--tyre-medium); }
+.rp-strat__stint--hard.is-used { box-shadow: inset 0 0 0 1.5px var(--tyre-hard); }
+.rp-strat__stint--intermediate.is-used { box-shadow: inset 0 0 0 1.5px var(--tyre-inter); }
+.rp-strat__stint--wet.is-used { box-shadow: inset 0 0 0 1.5px var(--tyre-wet); }
+.rp-strat__axis { display: flex; justify-content: space-between; margin: var(--sp-1) 0 0 var(--rp-strat-code); color: var(--text-faint); }
+.rp-strat__now { position: absolute; top: -4px; bottom: 16px; width: 1px; background: var(--text-dim); }
+.rp-strat__key { display: flex; flex-wrap: wrap; gap: var(--sp-1) var(--sp-3); margin-top: 4px; font-size: var(--fs-xs); color: var(--text-faint); }
