@@ -12,7 +12,7 @@ tokens only; a literal colour, radius or easing in a component is a bug.
 | Token | Use |
 | --- | --- |
 | `--bg`, `--surface-1/2/3` | Page, panels, rows/inputs, hover/empty bars. Flat; separated by `--line` hairlines, never shadows. |
-| `--text`, `--text-dim`, `--text-faint` | Primary, secondary, labels. All AA on `--surface-1`. |
+| `--text`, `--text-dim`, `--text-faint` | Primary, secondary, labels. All AA on `--surface-1` and `--surface-2` (faint text isn't for `--surface-3`). |
 | `--red` | The primary action and "now" (next race, live session). Nothing else is red. |
 | `--purple` | Overall best, e.g. fastest lap. |
 | `--green` | A gain: places made up, positions climbed. |
