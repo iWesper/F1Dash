@@ -95,6 +95,16 @@ export function rainPeriods(weather, end) {
   return out;
 }
 
+/**
+ * Speed-trap readings (lap row index 7, km/h), known once the lap ends.
+ * `time` is the negated speed so bestTimeline's "lower is better" holds.
+ */
+export function trapEntries(lapsByDriver) {
+  return Object.entries(lapsByDriver).flatMap(([n, rows]) =>
+    rows.filter((r) => r[1] != null && r[2] && r[7]).map((r) => ({ t: r[1] + r[2], n: Number(n), lap: r[0], key: 0, speed: r[7], time: -r[7] })),
+  );
+}
+
 export function bestTimeline(entries) {
   const sorted = [...entries].sort((a, b) => a.t - b.t);
   const overall = new Map();
@@ -189,6 +199,12 @@ export function createModel(manifest, positions) {
     rows.filter((r) => r[1] != null && r[2]).map((r) => ({ t: r[1] + r[2], n: Number(n), lap: r[0], key: 0, time: r[2] })),
   );
   const lapsBy = groupBy(bestTimeline(lapEntries), "n");
+  const trapsBy = groupBy(bestTimeline(trapEntries(manifest.laps)), "n");
+  /** The driver's latest speed-trap reading at t: { lap, speed, status } or null. */
+  const trapAt = (n, t) => {
+    const list = trapsBy.get(n) ?? [];
+    return list[lastIndexAtOrBefore(list, t)] ?? null;
+  };
 
   /** The latest result in each of the three sectors at t: [s1, s2, s3], each { lap, time, status } or null. */
   const sectorsAt = (n, t) => {
@@ -291,6 +307,7 @@ export function createModel(manifest, positions) {
     startPos,
     sectorsAt,
     lastLapStatus,
+    trapAt,
     rain: rainPeriods(manifest.weather ?? [], manifest.clock.end),
     overtakes,
     passesMade,
@@ -347,6 +364,7 @@ export function frameAt(model, t) {
       lastLap,
       lastLapStatus: lastLap ? model.lastLapStatus(n, t) : null,
       sectors: model.sectorsAt(n, t),
+      trap: model.trapAt(n, t),
       passes: model.hasOvertakes ? model.passesAt(n, t) : null,
       compound: stint?.compound ?? null,
       tyreAge: stint ? (stint.ageAtStart ?? 0) + Math.max(0, atLap - stint.lapStart) : null,

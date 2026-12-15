@@ -511,10 +511,10 @@ export const bakeSession = async (
     laps: Object.fromEntries(
       [...lapTable].map(([n, rows]) => [
         n,
-        rows.map((r) => [r.lap, round3(r.start), round3(r.duration), r.pitOut ? 1 : 0, ...r.sectors.map(round3)]),
+        rows.map((r) => [r.lap, round3(r.start), round3(r.duration), r.pitOut ? 1 : 0, ...r.sectors.map(round3), r.trap]),
       ]),
     ),
-    lapFields: ["lap", "start", "duration", "pitOut", "s1", "s2", "s3"],
+    lapFields: ["lap", "start", "duration", "pitOut", "s1", "s2", "s3", "trap"],
     positions: orderEvents,
     periods: periods.map((p) => ({ ...p, start: round3(p.start), end: round3(p.end) })),
     stints: stints.map((s) => ({

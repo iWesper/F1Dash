@@ -176,7 +176,8 @@ driver for telemetry.
    timeline (done: a blue strip from the weather's rainfall samples),
    DRS zones (done: found where cars opened DRS, drawn on the map; none
    for wet races or under the 2026 rules, which removed DRS) and speed
-   traps.
+   traps (done: each lap's trap speed, coloured like lap times, in the
+   Timing view and the driver panel).
 
 ### Layout
 

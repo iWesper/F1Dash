@@ -97,6 +97,17 @@ export function SectorTime({ sectors, i }) {
   );
 }
 
+/** Latest speed-trap reading, coloured like lap times. */
+function TrapFact({ row }) {
+  if (!row.trap) return null;
+  return (
+    <div>
+      <dt className="label">Speed trap</dt>
+      <dd className={`mono ${bestClass(row.trap.status)}`}>{row.trap.speed} km/h</dd>
+    </div>
+  );
+}
+
 /** On-track passes made and suffered so far; absent for sessions without overtake data. */
 function PassFacts({ row }) {
   if (!row.passes) return null;
@@ -140,6 +151,7 @@ export function TelemetryReadout({ row, tele, status, big = false }) {
             <dd className={`mono ${bestClass(row.lastLapStatus)}`}>{fmtLap(row.lastLap)}</dd>
           </div>
           <SectorFacts row={row} />
+          <TrapFact row={row} />
           <PassFacts row={row} />
         </dl>
         <p className="panel__note rp-tele__note">Speed, pedals and gear weren't processed for this session.</p>
@@ -175,6 +187,7 @@ export function TelemetryReadout({ row, tele, status, big = false }) {
           <dd className={`mono ${bestClass(row.lastLapStatus)}`}>{fmtLap(row.lastLap)}</dd>
         </div>
         <SectorFacts row={row} />
+        <TrapFact row={row} />
         <PassFacts row={row} />
       </dl>
       {status === "error" && <p className="panel__note rp-tele__note">Car data didn't load.</p>}

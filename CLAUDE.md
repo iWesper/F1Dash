@@ -174,6 +174,10 @@ CC BY-NC-SA 4.0) is far too slow and heavy to call from the browser
   instead); an empty result is a 404; lap 1 `date_start` is often null (it's
   lights out); `drs` is a status code (0/1 off, 8 eligible, 10/12/14
   open). Jolpica's Cloudflare rejects Node's default User-Agent.
+- Lap rows are `lapFields`: lap, start, duration, pitOut, s1–s3, trap
+  (speed trap km/h, OpenF1's `st_speed`; absent in sessions baked before
+  it was stored, which hide the Trap column). New fields go on the end so
+  older manifests still read.
 - Sectors need no bake data beyond the lap rows (S1–S3). `model.js`
   replays them in time order: purple beats the session's best so far,
   green the driver's own, so colours never use later laps. A sector from a

@@ -10,7 +10,7 @@ import { bestClass, SectorStrip, SectorTime, Tyre } from "./ReplayParts";
 const COLUMNS = {
   compact: ["gap"],
   tower: ["gap", "interval", "last", "sectors", "tyre", "pits"],
-  full: ["gained", "passes", "gap", "interval", "s1", "s2", "s3", "last", "tyre", "pits"],
+  full: ["gained", "passes", "gap", "interval", "s1", "s2", "s3", "last", "trap", "tyre", "pits"],
 };
 
 function Gained({ n }) {
@@ -33,6 +33,7 @@ function Gained({ n }) {
 export function TimingTable({ frame, focus, onFocus, density = "tower", className = "" }) {
   const cols = new Set(COLUMNS[density]);
   if (!frame.rows.some((r) => r.passes)) cols.delete("passes"); // session baked without overtakes
+  if (!frame.rows.some((r) => r.trap)) cols.delete("trap"); // baked without speed traps, or before any lap ends
   return (
     <table className={`rp-table rp-table--${density} ${className}`}>
       <caption className="visually-hidden">
@@ -77,6 +78,11 @@ export function TimingTable({ frame, focus, onFocus, density = "tower", classNam
           {cols.has("last") && (
             <th scope="col" className="label num rp-col-last">
               Last lap
+            </th>
+          )}
+          {cols.has("trap") && (
+            <th scope="col" className="label num rp-col-trap">
+              <abbr title="Speed trap on the last lap, km/h">Trap</abbr>
             </th>
           )}
           {cols.has("sectors") && (
@@ -127,6 +133,12 @@ export function TimingTable({ frame, focus, onFocus, density = "tower", classNam
                   ),
               )}
               {cols.has("last") && <td className={`mono num rp-col-last ${bestClass(r.lastLapStatus)}`}>{fmtLap(r.lastLap)}</td>}
+              {cols.has("trap") && (
+                <td className={`mono num rp-col-trap ${bestClass(r.trap?.status)}`}>
+                  {r.trap?.speed ?? "–"}
+                  {r.trap?.status && <span className="visually-hidden">, {r.trap.status === "purple" ? "fastest overall" : "personal best"}</span>}
+                </td>
+              )}
               {cols.has("sectors") && (
                 <td className="rp-col-sectors">
                   <SectorStrip sectors={r.sectors} />

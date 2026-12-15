@@ -29,7 +29,7 @@ export const findLightsOut = (raceControl, laps) => {
 /**
  * Per-driver lap table with every start filled in: lap 1 starts at lights
  * out, and a missing start is the previous start plus its duration.
- * Returns Map<driverNumber, [{ lap, start, duration, pitOut, sectors }]> in
+ * Returns Map<driverNumber, [{ lap, start, duration, pitOut, sectors, trap }]> in
  * seconds relative to t0.
  */
 export const buildLapTable = (laps, lightsOutS, t0Ms) => {
@@ -56,6 +56,7 @@ export const buildLapTable = (laps, lightsOutS, t0Ms) => {
         duration: r.lap_duration ?? null,
         pitOut: Boolean(r.is_pit_out_lap),
         sectors: [r.duration_sector_1, r.duration_sector_2, r.duration_sector_3].map((v) => v ?? null),
+        trap: r.st_speed ?? null, // speed trap, km/h
       });
     }
     table.set(driver, out);

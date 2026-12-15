@@ -257,6 +257,11 @@
 .rp-tm__map { height: 300px; }
 .rp-tm__maptoggle { align-self: flex-start; }
 
+/* The full table needs every column it can get below wide desktops. */
+@media (max-width: 1500px) {
+  .rp-table--full .rp-table__team { display: none; }
+}
+
 /* ---- Tablet ------------------------------------------------ */
 @media (max-width: 1100px) {
   .rp-tv { grid-template-columns: 208px minmax(0, 1fr); grid-template-areas: "tower stage"; }
@@ -298,7 +303,7 @@
   .rp-tm__rail { grid-template-columns: minmax(0, 1fr); }
   .rp-tm__map { height: 42vh; }
   .rp-table--full .rp-col-int, .rp-table--full .rp-col-pits, .rp-table--full .rp-table__name, .rp-table--full .rp-table__team { display: none; }
-  .rp-table--full .rp-col-last, .rp-table--full .rp-col-sector, .rp-table--full .rp-col-passes { display: none; }
+  .rp-table--full .rp-col-last, .rp-table--full .rp-col-sector, .rp-table--full .rp-col-passes, .rp-table--full .rp-col-trap { display: none; }
 }
 
 /* The focused-car readout keeps speed and gear together at every width. */

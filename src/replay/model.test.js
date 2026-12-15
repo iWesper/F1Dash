@@ -5,6 +5,7 @@ import {
   bestTimeline,
   catmullRom,
   classifyOvertakes,
+  trapEntries,
   rainPeriods,
   stintsUpTo,
   createModel,
@@ -441,5 +442,27 @@ describe("rainPeriods", () => {
 
   it("clamps to the session clock", () => {
     expect(rainPeriods([w(0, 1), w(60, 1)], 70)).toEqual([{ start: 0, end: 70 }]);
+  });
+});
+
+describe("speed traps", () => {
+  it("rates the highest trap speed purple and a driver's own best green, as of each lap's end", () => {
+    const laps = {
+      1: [
+        [1, 0, 90, 0, 30, 30, 30, 310],
+        [2, 90, 88, 0, 29, 30, 29, 305],
+      ],
+      2: [[1, 1, 91, 0, 30, 31, 30, 312]],
+    };
+    const out = bestTimeline(trapEntries(laps));
+    expect(out.map((e) => [e.n, e.speed, e.status])).toEqual([
+      [1, 310, "purple"],
+      [2, 312, "purple"],
+      [1, 305, null],
+    ]);
+  });
+
+  it("skips laps without a reading (sessions baked before traps were stored)", () => {
+    expect(trapEntries({ 1: [[1, 0, 90, 0, 30, 30, 30]] })).toEqual([]);
   });
 });
