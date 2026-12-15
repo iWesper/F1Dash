@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { FaMagnifyingGlass } from "react-icons/fa6";
 import { fetchDriverStandings, fetchSchedule } from "../api/f1";
 import { fmtDay, raceStart } from "../utils/race";
+import { replayPath, useReplayIndex } from "../replay/catalog";
 
 const norm = (s) => s.toLowerCase().normalize("NFD").replace(/\p{Diacritic}/gu, "");
 
@@ -23,6 +24,7 @@ export default function Search({ open, onClose }) {
 
   const drivers = useQuery({ queryKey: ["standings", "drivers"], queryFn: fetchDriverStandings, enabled: open });
   const schedule = useQuery({ queryKey: ["schedule"], queryFn: fetchSchedule, enabled: open });
+  const replays = useReplayIndex({ enabled: open });
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -50,10 +52,20 @@ export default function Search({ open, onClose }) {
         to: "/calendar",
         haystack: norm(`${r.raceName} ${r.Circuit.circuitName} ${r.Circuit.Location.locality} ${r.Circuit.Location.country}`),
       })),
+      // Newest first, so "monaco replay" lands on the latest one.
+      ...[...replays.sessions].reverse().map((r) => ({
+        key: `p-${r.season}-${r.round}-${r.kind}`,
+        label: `${r.raceName}${r.kind === "sprint" ? " Sprint" : ""}`,
+        detail: `Replay · ${r.season} · Round ${r.round}`,
+        to: replayPath(r),
+        haystack: norm(`${r.season} ${r.raceName} ${r.kind} replay ${r.circuit} ${r.country}`),
+      })),
     ];
-    const q = norm(query.trim());
-    return (q ? all.filter((i) => i.haystack.includes(q)) : all).slice(0, 8);
-  }, [drivers.data, schedule.data, query]);
+    // Every word has to match somewhere, in any order ("2024 monaco", "monaco 2024").
+    const words = norm(query.trim()).split(/\s+/).filter(Boolean);
+    const hits = words.length ? all.filter((i) => words.every((w) => i.haystack.includes(w))) : all;
+    return hits.slice(0, 8);
+  }, [drivers.data, schedule.data, replays.sessions, query]);
 
   const go = (item) => {
     onClose();
@@ -77,19 +89,19 @@ export default function Search({ open, onClose }) {
     <dialog
       ref={dialogRef}
       className="search"
-      aria-label="Search drivers and races"
+      aria-label="Search drivers, races and replays"
       onClose={onClose}
       onClick={(e) => e.target === dialogRef.current && onClose()}
     >
       <div className="search__box">
         <label className="search__field">
           <FaMagnifyingGlass aria-hidden="true" />
-          <span className="visually-hidden">Search drivers and races</span>
+          <span className="visually-hidden">Search drivers, races and replays</span>
           <input
             ref={inputRef}
             type="text"
             value={query}
-            placeholder="Driver or race"
+            placeholder="Driver, race or replay"
             role="combobox"
             aria-expanded="true"
             aria-controls="search-results"

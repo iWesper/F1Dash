@@ -6,8 +6,9 @@ import { fmtDay, raceStart, shortName } from "../utils/race";
 import { Skeleton } from "./State";
 
 /**
- * The whole season as one row of rounds: done, next, to come. Hovering or
- * focusing a round shows its winner or date. Hover feedback is instant on
+ * The whole season as a slim bar of rounds (thin segments inside a taller
+ * hit area): done, next, to come. Hovering or focusing a round shows its
+ * winner or date. Hover feedback is instant on
  * purpose — it's swept across constantly.
  */
 export default function SeasonStrip() {
@@ -15,7 +16,7 @@ export default function SeasonStrip() {
   const winners = useQuery({ queryKey: ["seasonWinners"], queryFn: fetchSeasonWinners });
   const [active, setActive] = useState(null);
 
-  if (schedule.isPending) return <Skeleton height={64} radius={6} />;
+  if (schedule.isPending) return <Skeleton height={52} radius={6} />;
   // The strip is a convenience; if the schedule fails the panels below say so.
   if (schedule.isError || schedule.data.length === 0) return null;
 
@@ -48,9 +49,7 @@ export default function SeasonStrip() {
                 onMouseEnter={() => setActive(r.round)}
                 onFocus={() => setActive(r.round)}
                 onBlur={() => setActive(null)}
-              >
-                <span aria-hidden="true">{r.round}</span>
-              </Link>
+              />
             </li>
           );
         })}

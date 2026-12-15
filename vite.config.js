@@ -10,4 +10,9 @@ export default defineConfig({
   // Treat .geojson files as assets (importing one yields its URL).
   assetsInclude: ["**/*.geojson"],
   server: { port: 3000, open: true },
+  // Vitest covers the pure data code only (replay format and bake maths).
+  test: {
+    include: ["src/**/*.test.js", "scripts/**/*.test.js"],
+    environment: "node",
+  },
 });

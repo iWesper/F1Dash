@@ -9,7 +9,7 @@ non-obvious context and conventions that aren't easy to discover from the code.
 A single-page F1 dashboard (React 18 + Vite): next-race info with a live
 circuit map, driver/constructor standings, a season race calendar, news,
 videos, and Firebase-backed user auth + favorite drivers. Originally a
-university project; the live site is [f1dash.vercel.app](https://f1dash.vercel.app).
+university project; the live site is [f1.luiscosta.dev](https://f1.luiscosta.dev).
 
 ## Commands
 
@@ -17,11 +17,16 @@ university project; the live site is [f1dash.vercel.app](https://f1dash.vercel.a
 npm run dev       # Vite dev server on http://localhost:3000 (opens browser)
 npm run build     # production build -> dist/
 npm run preview   # serve the production build (http://localhost:4173)
+npm test          # Vitest: replay format + bake maths only
+npm run bake:replays -- --out <dir> [--season 2024 --round 12 --cache <dir>]
 ```
 
-There is **no test runner and no linter configured** — `npm test`, `npm start`,
-and `npm run lint` do not exist. Don't suggest or rely on them. Verify changes
-by building and exercising the app in a browser.
+**Vitest covers only pure data code** (`src/**/*.test.js`,
+`scripts/**/*.test.js`): the replay container format and the bake's
+geometry/timing maths, where off-by-one errors produce plausible-looking but
+wrong replays. There are no UI tests and no linter (`npm start` and
+`npm run lint` don't exist) — verify UI changes by building and exercising
+the app in a browser.
 
 ## Critical: this was migrated from Create React App to Vite
 
@@ -53,7 +58,9 @@ This is the single most common source of mistakes here.
   `State` / `QueryError` / `Skeleton` in `src/components/State.jsx`. A missing
   API key surfaces as `MissingKeyError` and renders "not configured" rather
   than an error. Keep this when adding data-fetching UI — the external APIs go
-  down and must not blank the page.
+  down and must not blank the page. A state's title is an `<h3>` (it sits
+  under a panel's `<h2>`); a state that is a page's main content passes
+  `level={2}`.
 - **Data fetching goes through TanStack Query.** Fetchers live in `src/api/`
   (`f1.js` for Jolpica, `media.js` for weather/news/YouTube/Wikipedia) on top
   of the `getJson` fetch wrapper in `api/http.js` (no axios). Shared retry
@@ -72,24 +79,35 @@ This is the single most common source of mistakes here.
   (countdown, search, hover, keyboard) deliberately have none.
 - **Routing uses a data router** (`createBrowserRouter` in `App.jsx`), which
   is what makes `<Link viewTransition>` work. Add `viewTransition` to
-  internal links. Pages get `setAlert` through `withAlert()`.
+  internal links. Pages get `setAlert` through `withAlert()`. On
+  navigation the shell moves focus to the new page's `#main h1`, so every
+  page keeps its `<h1>` inside `<main id="main">`.
 
 ## Architecture
 
 - `App.jsx` — router + providers. **All pages are lazy-loaded** with
   `React.lazy` + `<Suspense>` for code-splitting; add new routes the same way.
-  Routes: `/`, `/login`, `/favorites`, `/calendar`, `/driver/:driverId`, and
-  a `*` 404.
+  Routes: `/`, `/login`, `/favorites`, `/calendar`, `/driver/:driverId`,
+  `/replay` (index), `/replay/:season/:round/:kind?`, `/credits`, and a
+  `*` 404.
 - `src/components/` — pages and panels. `Dashboard.jsx` picks a layout from
   the race-week phase (`racePhase` in `utils/race.js`: buildup, weekend,
-  result, offseason; preview any with `?phase=`). The grid is two mirrored
-  rows (lead 4 | map 8, then standings 8 | rail 4); small panels go in the
-  rail at their natural height rather than being stretched, and nothing
-  scrolls inside a panel. It composes `SeasonStrip`,
-  `RaceHero` / `CircuitPanel` / `WeatherStrip` (`NextRace.jsx`), `LastRace`,
-  `StandingsBox` (timing tower + `TitleFight` chart) and `Paddock`
-  (news/videos). `Search.jsx` is the "/" palette; `Prefs.jsx` holds the
-  your-time / track-time preference.
+  result, offseason; preview any with `?phase=`); `docs/dashboard-prd.md`
+  has the layout and the reasons. Under the slim `SeasonStrip`, two
+  mirrored rows: lead 5 | stage 7, then standings 8 | rail 4. The lead is
+  what matters now (`RaceHero` with the weather folded in, the `LastRace`
+  result, or the champions); the stage is that race's circuit, playing a
+  `ReplayTeaser` of the latest race there, or the street map when there's
+  no replay. The rail holds `LastRace` or a compact next race, then
+  `LatestReplays`. Small panels sit at their natural height, and nothing
+  scrolls inside a panel. On desktop the stage's picture stretches to the
+  lead's height, and the standings show as many drivers as
+  fit beside the rail (`fitTo`, measured from the rail so there's no
+  layout loop), never fewer than 10. `StandingsBox` (timing tower + `TitleFight`
+  chart) and `Paddock` (news/videos) complete it; `Footer` is one line
+  linking to `/credits` (every data source and its terms); replay sessions
+  credit OpenF1 under their timeline instead. `Search.jsx` is the "/"
+  palette; `Prefs.jsx` holds the your-time / track-time preference.
 - `auth.jsx` exports `Auth` as a **named** export (sign in / sign up / reset
   modes); it's lazy-imported in `App.jsx` via `.then(m => ({ default: m.Auth }))`.
 - `src/config/firebase.js` — Firebase init. Config is hardcoded except the API
@@ -123,6 +141,99 @@ This is the single most common source of mistakes here.
   (webz.io), YouTube Data API (reads the channel's uploads playlist: 1 quota
   unit vs 100 for search), Wikipedia (driver photos, unkeyed).
 
+## Race replays
+
+Plan and scope: `docs/replay-prd.md`. Replays are **baked, not fetched live**:
+OpenF1 (`api.openf1.org`, positions from 2023 on, 3 req/s and 30 req/min,
+CC BY-NC-SA 4.0) is far too slow and heavy to call from the browser
+(~25 requests, tens of MB of JSON per race). Viewers never call OpenF1.
+
+- `scripts/replay/bake.mjs` — CLI. Finds finished races/sprints, maps them
+  to Jolpica rounds by date, skips ones already baked, writes files, rebuilds
+  `v1/index.json`. Uses only Node built-ins (no `npm ci` in CI). `--cache`
+  stores API responses on disk for local iteration.
+- `scripts/replay/bake-session.js` — one session: resample every car onto a
+  4 Hz clock, fit the track north-up against `f1-circuits.geojson`
+  (Procrustes over every start offset/direction/mirror), detect the pit lane,
+  compute gaps, encode.
+- `scripts/replay/derive.js` — lights out, SC/VSC/red periods (from race
+  control text: OpenF1 has no track-status feed), lap-anchored progress, and
+  gaps. Gap = how long ago (on a clock that stops during red flags) the
+  leader passed this car's current point; it matches official results to
+  ~0.05 s. Don't switch to OpenF1 `intervals`: it's 4 s granular and missing
+  for some sessions.
+- `src/replay/format.js` — the binary container, **shared by the bake and the
+  browser decoder**. Change the layout only here, and bump `FORMAT_VERSION`
+  (files live under `v{version}/`, so old and new can coexist).
+- The page: `src/replay/` holds the pure parts (`model.js` derives the tower,
+  flags and gaps at any time; `track.js` is the 2D/3D camera; `clock.js` the
+  playback clock; `source.js` loads files, decoding binaries in
+  `decode.worker.js`). `src/components/replay/` holds the React side. One
+  `requestAnimationFrame` loop (`useReplayClock`) advances the clock and
+  calls the canvases, which redraw only when `clock.version` changes; React
+  re-renders at most 10 times a second. Don't move per-frame work into
+  React state. Replay breakpoints are in `em` (`PHONE` in `ReplayPage.jsx`
+  matches) so a larger text size picks the narrower layout. URL state:
+  `?view=`, `?t=` (seconds from lights out), `?driver=`. Locally, bake into
+  `public/replay-data` (gitignored) and the dev server serves it;
+  `REACT_APP_REPLAY_DATA_URL` overrides the source.
+- Entry points (Calendar, LastRace, search, the `/replay` index) find
+  replays through `useReplayIndex` in `src/replay/catalog.js`, which reads
+  `v1/index.json` and hides links quietly when it can't load. It imports
+  from `data-root.js`, not `source.js`, so the search palette in the initial
+  bundle doesn't pull in the decoding worker. Replay surfaces are
+  spoiler-free: the index holds no results, and the `/replay` page shows
+  winners only behind "Show results".
+- OpenF1 quirks: positions are decimetres in an arbitrary local frame; the
+  pit `date` is ~30 s before pit entry (the lane is found geometrically
+  instead); an empty result is a 404; lap 1 `date_start` is often null (it's
+  lights out); `drs` is a status code (0/1 off, 8 eligible, 10/12/14
+  open). Jolpica's Cloudflare rejects Node's default User-Agent.
+- Lap rows are `lapFields`: lap, start, duration, pitOut, s1–s3, trap
+  (speed trap km/h, OpenF1's `st_speed`; absent in sessions baked before
+  it was stored, which hide the Trap column). New fields go on the end so
+  older manifests still read.
+- Sectors need no bake data beyond the lap rows (S1–S3). `model.js`
+  replays them in time order: purple beats the session's best so far,
+  green the driver's own, so colours never use later laps. A sector from a
+  previous lap is shown dimmed. Map boundaries come from
+  `sectorBoundaries` in `track.js`: the median point where cars were when
+  their sector times stopped.
+- Overtakes: the bake stores OpenF1's `overtakes` log as is (empty when a
+  session has none; sessions baked before it have no `overtakes` key and
+  the UI hides passes). The log also lists swaps from pit stops,
+  retirements and neutralisations, so `classifyOvertakes` in `model.js`
+  keeps a pass only under green, with no pit stop for either car around
+  it, the passed car not about to retire, and the passed car moving at
+  70%+ of the passer's speed (that last check catches pit-lane swaps the
+  pit times miss, and stricken cars). Roughly half the log survives.
+- DRS zones: OpenF1 doesn't publish them, so the bake finds them while
+  writing telemetry: it splits the lap into 10 m stretches, counts how
+  often cars there had DRS open (`drs` 10/12/14), and keeps stretches at
+  25%+ of the busiest one's share (`drsZones` in `derive.js`). Stored as
+  outline index pairs in `track.drsZones` (null without telemetry, empty
+  when DRS stayed off, e.g. a wet race or 2026 on).
+- Elevation: OpenF1's `z` is altitude in decimetres (checked against real
+  relief: Monaco ~42 m, Silverstone ~11 m) with zero dropouts. Its zero is
+  arbitrary per circuit (Yas Marina reads below it), so the UI shows only
+  relief, never absolute height. The bake
+  despikes it, takes the per-point median across all cars for the outline
+  (`track.elevation`), and stores each car's altitude on that surface at
+  1 Hz in 0.2 m steps (`z`, ~30 KB per race).
+- Positions are stored at 0.5 m (OpenF1 isn't more accurate than that) and
+  gaps at 1 Hz (`meta.gapEvery` ticks); both streams are delta-coded and
+  byte-shuffled before gzip. A race is ~0.6 MB of positions, ~90 KB of
+  manifest, and ~65 KB of telemetry per driver (loaded on demand).
+- Gap accuracy against OpenF1's official intervals: median ~0.08 s, p90
+  ~0.3 s; seconds apart only during pit cycles and neutralisations, where the
+  official feed is stale. Re-check with real sessions after changing
+  `derive.js`: the leader is the official P1, the clock stops from a red flag
+  until the field passes where it parked, and finishers freeze at their
+  official gap.
+- `.github/workflows/bake-replays.yml` — daily at 06:17 UTC plus manual
+  dispatch for backfill; pushes to the public data repo (Pages) with the
+  `DATA_REPO_TOKEN` secret.
+
 ## Performance / bundle discipline
 
 The initial bundle was once ~1.5 MB gzipped, dominated by a flags dependency
@@ -135,7 +246,12 @@ that bundled every flag in the world. Lessons now baked in — please preserve:
 - **Keep route components lazy** in `App.jsx`.
 - **MapLibre (~300 KB gzipped plus its worker) is imported inside
   `RaceMap`** only when the panel scrolls into view. Keep it lazy. Stay on
-  maplibre-gl 6+ (5.x has a critical advisory).
+  maplibre-gl 6+ (5.x has a critical advisory). The dashboard only shows
+  the map when the stage has no replay to play.
+- **The dashboard's `ReplayTeaser` is its own lazy chunk** and fetches the
+  positions file only when the browser is idle and the stage is near the
+  viewport (never with Save-Data). It shares the replay page's query keys,
+  so opening the replay reuses the download.
 - **Motion features load through `LazyMotion`** (`src/motion-features.js`);
   use `m.*`, never the full `motion.*` components.
 

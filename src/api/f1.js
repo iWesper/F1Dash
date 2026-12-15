@@ -22,8 +22,10 @@ const jolpica = async (path, opts) => {
   return getJson(`${BASE}${path}`, opts);
 };
 
-export const fetchSchedule = async ({ signal }) =>
-  races(await jolpica(`/current.json`, { signal, params: { limit: 100 } }));
+export const fetchSchedule = async ({ signal }) => races(await jolpica(`/current.json`, { signal, params: { limit: 100 } }));
+
+/** Every round of a past or current season (races carry a `Sprint` key on sprint weekends). */
+export const fetchSeasonSchedule = async (season, { signal }) => races(await jolpica(`/${season}.json`, { signal, params: { limit: 100 } }));
 
 /** Next race, or the season's last race when there's nothing left to run. */
 export const fetchNextRace = async ({ signal }) => {
@@ -54,9 +56,9 @@ export const fetchConstructorStandings = async ({ signal }) => {
   };
 };
 
-/** Map of round -> winning Driver for every completed round this season. */
-export const fetchSeasonWinners = async ({ signal }) => {
-  const data = await jolpica(`/current/results/1.json`, {
+/** Map of round -> winning Driver for every completed round of a season. */
+export const fetchWinners = async (season, { signal }) => {
+  const data = await jolpica(`/${season}/results/1.json`, {
     signal,
     params: { limit: 100 },
   });
@@ -66,6 +68,9 @@ export const fetchSeasonWinners = async ({ signal }) => {
   });
   return map;
 };
+
+/** Winners of the current season's rounds. */
+export const fetchSeasonWinners = (opts) => fetchWinners("current", opts);
 
 /** The last `count` winners at a circuit, newest first. */
 export const fetchCircuitWinners = async (circuitId, count, { signal }) => {
@@ -100,11 +105,7 @@ export const fetchDriver = async (driverId, { signal }) => {
   const total = Number(firstPage.MRData.total);
   const offsets = [];
   for (let offset = PAGE; offset < total; offset += PAGE) offsets.push(offset);
-  const rest = await Promise.all(
-    offsets.map((offset) =>
-      jolpica(resultsUrl, { signal, params: { limit: PAGE, offset } })
-    )
-  );
+  const rest = await Promise.all(offsets.map((offset) => jolpica(resultsUrl, { signal, params: { limit: PAGE, offset } })));
 
   return {
     driver,

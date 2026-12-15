@@ -1,0 +1,26 @@
+/* ---- Footer ------------------------------------------------ */
+/* Same width and side padding as .page (styles.css), so the footer lines up with the content. */
+.footer {
+  width: 100%;
+  max-width: var(--page-max);
+  margin: 0 auto;
+  padding: 0 var(--gutter) var(--sp-6);
+  font-size: var(--fs-xs);
+  color: var(--text-dim);
+  line-height: 1.6;
+}
+/* The rule sits on the row so it spans the content, not the gutters. */
+.footer__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--sp-1) var(--sp-5);
+  padding-top: var(--sp-5);
+  border-top: 1px solid var(--line);
+}
+.footer p { margin: 0; }
+.footer__links { display: flex; flex-wrap: wrap; gap: var(--sp-1) var(--sp-4); }
+.footer a { color: var(--text-dim); text-decoration: underline; border-radius: var(--r-sm); }
+.footer a:hover { color: var(--text); }
+.footer a:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }

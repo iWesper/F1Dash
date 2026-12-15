@@ -18,7 +18,7 @@ const C = {
   roadMotorway: "#3a3f47",
   rail: "#1b1d21",
   boundary: "#2c3036",
-  label: "#7c838d",
+  label: "#828a94",
   labelStrong: "#a1a7b0",
   halo: "#0b0c0e",
   track: "#e8002d",

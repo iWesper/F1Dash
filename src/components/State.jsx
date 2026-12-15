@@ -8,10 +8,13 @@ import { MissingKeyError, NotFoundError } from "../api/http";
  *  kind:    "loading" | "error" | "empty"
  *  action:  { label, onClick } or { label, to } — rendered as a button/link
  *  compact: smaller padding for use inside a panel column
+ *  level:   heading level for the title (default 3, inside panels). Use 2 when
+ *           the State is page-level content directly under the page h1.
  */
-export function State({ kind = "empty", title, children, action, compact, icon }) {
+export function State({ kind = "empty", title, children, action, compact, icon, level = 3 }) {
   const Icon =
     icon ?? (kind === "error" ? FaTriangleExclamation : kind === "empty" ? FaRegFolderOpen : null);
+  const Heading = `h${level}`;
 
   return (
     <div
@@ -27,7 +30,7 @@ export function State({ kind = "empty", title, children, action, compact, icon }
           </span>
         )
       )}
-      {title && <h3>{title}</h3>}
+      {title && <Heading>{title}</Heading>}
       {children && <p>{children}</p>}
       {action &&
         (action.to ? (
@@ -52,17 +55,17 @@ export function State({ kind = "empty", title, children, action, compact, icon }
  * Standard error state for a failed query: picks copy by error type and
  * offers a retry only when retrying could help.
  */
-export function QueryError({ error, onRetry, what, compact }) {
+export function QueryError({ error, onRetry, what, compact, level }) {
   if (error instanceof MissingKeyError) {
     return (
-      <State kind="empty" title={`${what} unavailable`} compact={compact}>
+      <State kind="empty" title={`${what} unavailable`} compact={compact} level={level}>
         This feed isn't configured on this deployment.
       </State>
     );
   }
   if (error instanceof NotFoundError) {
     return (
-      <State kind="empty" title={`No ${what.toLowerCase()} found`} compact={compact}>
+      <State kind="empty" title={`No ${what.toLowerCase()} found`} compact={compact} level={level}>
         {error.message}
       </State>
     );
@@ -73,6 +76,7 @@ export function QueryError({ error, onRetry, what, compact }) {
       kind="error"
       title={`Couldn't load ${what.toLowerCase()}`}
       compact={compact}
+      level={level}
       action={onRetry && { label: "Try again", onClick: onRetry }}
     >
       {rateLimited

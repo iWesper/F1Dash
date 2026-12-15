@@ -1,0 +1,46 @@
+/* Credits page (/credits). Tokens only; loaded with the Credits chunk. */
+
+.credits__stack { display: flex; flex-direction: column; gap: var(--sp-4); }
+.credits a { color: var(--text); text-decoration: underline; text-underline-offset: 0.15em; border-radius: var(--r-sm); }
+.credits a:hover { color: var(--text-dim); }
+.credits a:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+
+/* Prose panels: comfortable measure. */
+.credits__prose p, .credits__prose ul { max-width: 65ch; margin: 0; line-height: 1.6; color: var(--text-dim); }
+.credits__prose ul { padding-left: var(--sp-5); list-style: disc; }
+.credits__prose li + li { margin-top: var(--sp-1); }
+
+.credits__table { width: 100%; border-collapse: collapse; font-size: var(--fs-sm); text-align: left; }
+.credits__table th, .credits__table td { padding: var(--sp-3) var(--sp-4) var(--sp-3) 0; text-align: left; vertical-align: baseline; }
+.credits__table thead th { padding-top: 0; border-bottom: 1px solid var(--line-strong); }
+.credits__table tbody tr + tr > * { border-top: 1px solid var(--line); }
+.credits__table tbody th { font-weight: 700; }
+.credits__table td { color: var(--text-dim); }
+.credits__table td a { color: var(--text-dim); }
+.credits__table td a:hover { color: var(--text); }
+
+/* Phones: each row becomes a block, source on top, then "Used for" and "Terms" with their labels. */
+@media (max-width: 39.99em) {
+  .credits__table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .credits__table, .credits__table tbody, .credits__table tr, .credits__table th, .credits__table td { display: block; }
+  .credits__table tbody tr { padding: var(--sp-3) 0; }
+  .credits__table tbody tr + tr { border-top: 1px solid var(--line); }
+  .credits__table tbody tr + tr > * { border-top: 0; }
+  .credits__table th, .credits__table td { padding: 0; }
+  .credits__table td { margin-top: var(--sp-1); overflow-wrap: anywhere; }
+  .credits__table td::before {
+    content: attr(data-label);
+    display: block;
+    font: 600 var(--fs-xs) / 1.2 var(--font-ui);
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--text-faint);
+  }
+}

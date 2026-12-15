@@ -1,0 +1,92 @@
+name: Bake race replays
+
+# Bakes finished races and sprints from OpenF1 into static replay files and
+# publishes them to the data repository (served by GitHub Pages).
+#
+# Setup: a public data repository (default: <owner>/f1dash-data, override
+# with the REPLAY_DATA_REPO variable) with Pages enabled on its default
+# branch, and a fine-grained token with Contents: write on that repository
+# only, stored here as the DATA_REPO_TOKEN secret.
+
+on:
+  schedule:
+    # Daily; a session is picked up once it ended more than an hour ago.
+    - cron: "17 6 * * *"
+  workflow_dispatch:
+    inputs:
+      season:
+        description: "Seasons, e.g. 2024 or 2023,2024 (blank: all since 2023)"
+        required: false
+      round:
+        description: "Only this round (optional)"
+        required: false
+      kind:
+        description: "Only this kind"
+        type: choice
+        options: [any, race, sprint]
+        default: any
+      force:
+        description: "Re-bake sessions that already exist"
+        type: boolean
+        default: false
+      max:
+        description: "Stop after this many sessions (blank: no limit)"
+        required: false
+
+concurrency:
+  group: bake-replays
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  bake:
+    runs-on: ubuntu-latest
+    timeout-minutes: 330
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ vars.REPLAY_DATA_REPO || format('{0}/f1dash-data', github.repository_owner) }}
+          token: ${{ secrets.DATA_REPO_TOKEN }}
+          path: data
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Bake
+        env:
+          SEASON: ${{ inputs.season }}
+          ROUND: ${{ inputs.round }}
+          KIND: ${{ inputs.kind }}
+          FORCE: ${{ inputs.force }}
+          MAX: ${{ inputs.max }}
+        run: |
+          args=(--out data)
+          [ -n "$SEASON" ] && args+=(--season "$SEASON")
+          [ -n "$ROUND" ] && args+=(--round "$ROUND")
+          [ -n "$KIND" ] && [ "$KIND" != "any" ] && args+=(--kind "$KIND")
+          [ "$FORCE" = "true" ] && args+=(--force)
+          [ -n "$MAX" ] && args+=(--max "$MAX")
+          node scripts/replay/bake.mjs "${args[@]}"
+
+      # Runs even if some sessions failed or the job timed out, so finished
+      # sessions are kept. Each session's manifest is written last, so a
+      # session cut off mid-write is simply baked again next time.
+      - name: Publish
+        if: always()
+        working-directory: data
+        run: |
+          node ../scripts/replay/bake.mjs --out . --index-only
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "No new replays."
+            exit 0
+          fi
+          git commit -m "Bake replays ($(git diff --cached --name-only | grep -c manifest.json) sessions)"
+          git push

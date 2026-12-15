@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useState, Suspense, lazy } from "react";
+import { useCallback, useEffect, useRef, useState, Suspense, lazy } from "react";
 import {
   createBrowserRouter,
   Outlet,
+  redirect,
   RouterProvider,
   ScrollRestoration,
   useLocation,
@@ -16,6 +17,7 @@ import HeaderNav from "./components/HeaderNav";
 import ErrorBoundary from "./components/ErrorBoundary";
 import { PrefsProvider } from "./components/Prefs";
 import Search from "./components/Search";
+import Footer from "./components/Footer";
 import { State } from "./components/State";
 import { retryDelay, shouldRetry } from "./api/http";
 import { DUR, EASE_OUT, loadMotionFeatures } from "./motion";
@@ -28,6 +30,9 @@ const Auth = lazy(() => import("./components/auth").then((m) => ({ default: m.Au
 const Favorites = lazy(() => import("./components/Favorites"));
 const Calendar = lazy(() => import("./components/Calendar"));
 const DriverPage = lazy(() => import("./components/DriverPage"));
+const ReplayIndex = lazy(() => import("./components/replay/ReplayIndex"));
+const ReplayPage = lazy(() => import("./components/replay/ReplayPage"));
+const Credits = lazy(() => import("./components/Credits"));
 const NotFound = lazy(() => import("./components/NotFound"));
 
 // One cache for the whole app: panels that share data (schedule, standings)
@@ -44,6 +49,9 @@ const queryClient = new QueryClient({
     },
   },
 });
+
+// Replay session pages are full-height players, so the footer stays off them.
+const REPLAY_SESSION = /^\/replay\/[^/]+\/[^/]+/;
 
 const PageLoader = () => (
   <main className="page" id="main">
@@ -86,6 +94,7 @@ function Toast({ alert, onDismiss }) {
 /** Layout route: everything that persists across pages. */
 function Shell() {
   const { pathname } = useLocation();
+  const onReplaySession = REPLAY_SESSION.test(pathname);
   const [alert, setAlertState] = useState({ visible: false, message: "", color: "", id: 0 });
 
   // Each call gets a new id so back-to-back toasts restart the timer.
@@ -118,6 +127,38 @@ function Shell() {
     return () => document.removeEventListener("keydown", onKey);
   }, []);
 
+  // On navigation, move focus to the new page's heading so keyboard and
+  // screen-reader users start at the top of the new page.
+  const lastPath = useRef(pathname);
+  useEffect(() => {
+    // The initial page load must not move focus (compared by path, so a re-run of the effect doesn't count).
+    if (lastPath.current === pathname) return undefined;
+    lastPath.current = pathname;
+    // Pages are lazy and may render (or re-render) their heading after data loads, so keep
+    // watching for a few seconds: focus the heading, and again if it's replaced while focus is
+    // still on it. Fall back to <main> itself if no heading shows up.
+    const started = performance.now();
+    let frame = 0;
+    let focused = null;
+    const tryFocus = () => {
+      const timedOut = performance.now() - started >= 6000;
+      const active = document.activeElement;
+      // Stop once the user (or the page) has put focus somewhere else.
+      if (focused && active !== focused && active !== document.body) return;
+      if (!focused && active && active !== document.body && document.getElementById("main")?.contains(active)) return;
+      const el = document.querySelector("#main h1") ?? (timedOut ? document.getElementById("main") : null);
+      if (el && el !== focused) {
+        if (!el.hasAttribute("tabindex")) el.tabIndex = -1;
+        // ScrollRestoration handles scroll position, so don't scroll here.
+        el.focus({ preventScroll: true });
+        focused = el;
+      }
+      if (!timedOut) frame = requestAnimationFrame(tryFocus);
+    };
+    frame = requestAnimationFrame(tryFocus);
+    return () => cancelAnimationFrame(frame);
+  }, [pathname]);
+
   return (
     <AuthProvider>
       <a href="#main" className="skip-link">
@@ -133,6 +174,7 @@ function Shell() {
             <Outlet context={{ setAlert }} />
           </Suspense>
         </ErrorBoundary>
+        {!onReplaySession && <Footer />}
       </div>
       {/* New page starts at the top; back/forward restores the old position. */}
       <ScrollRestoration />
@@ -161,6 +203,11 @@ const router = createBrowserRouter([
       { path: "/favorites", element: <FavoritesRoute /> },
       { path: "/calendar", element: <Calendar /> },
       { path: "/driver/:driverId", element: <DriverRoute /> },
+      { path: "/replay", element: <ReplayIndex /> },
+      // A replay link trimmed back to its season lands on that season's list.
+      { path: "/replay/:season", loader: ({ params }) => redirect(`/replay?season=${encodeURIComponent(params.season)}`) },
+      { path: "/replay/:season/:round/:kind?", element: <ReplayPage /> },
+      { path: "/credits", element: <Credits /> },
       { path: "*", element: <NotFound /> },
     ],
   },

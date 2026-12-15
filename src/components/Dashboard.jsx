@@ -1,11 +1,21 @@
-import { useSearchParams } from "react-router";
+import { useState } from "react";
+import { Link, useSearchParams } from "react-router";
+import { FaPlay } from "react-icons/fa6";
 import { useQuery } from "@tanstack/react-query";
-import { fetchDriverStandings, fetchLastRace, fetchNextRace } from "../api/f1";
+import {
+  fetchConstructorStandings,
+  fetchDriverStandings,
+  fetchLastRace,
+  fetchNextRace,
+  fetchSeasonWinners,
+} from "../api/f1";
+import { useReplayIndex } from "../replay/catalog";
 import { racePhase, raceStart } from "../utils/race";
 import { useDocumentTitle, useNow } from "../hooks/useNow";
 import ErrorBoundary from "./ErrorBoundary";
 import LastRace from "./LastRace";
-import { CircuitPanel, RaceHero, RaceName, WeatherStrip } from "./NextRace";
+import LatestReplays from "./LatestReplays";
+import { CircuitStage, RaceHero, RaceName, WeatherStrip } from "./NextRace";
 import Paddock from "./Paddock";
 import SeasonStrip from "./SeasonStrip";
 import StandingsBox from "./StandingsBox";
@@ -16,7 +26,20 @@ const PHASES = ["buildup", "weekend", "result", "offseason"];
 /** Off-season lead: who won, in place of a countdown to nothing. */
 function SeasonReview({ race }) {
   const standings = useQuery({ queryKey: ["standings", "drivers"], queryFn: fetchDriverStandings });
+  // Same key as the Teams tab, so the standings panel reuses this request.
+  const teams = useQuery({ queryKey: ["standings", "teams"], queryFn: fetchConstructorStandings });
+  const winners = useQuery({ queryKey: ["seasonWinners"], queryFn: fetchSeasonWinners });
+  const replays = useReplayIndex();
   const champion = standings.data?.rows[0];
+  const constructor = teams.data?.rows[0];
+  // The season in three numbers, from data the strip and standings already load.
+  const won = Object.values(winners.data ?? {});
+  const replayed = replays.sessions.filter((s) => s.season === Number(race.season) && s.kind === "race").length;
+  const stats = [
+    ["Races", won.length],
+    ["Different winners", new Set(won.map((d) => d.driverId)).size],
+    ...(replayed ? [["Replays", replayed]] : []),
+  ];
   return (
     <section className="panel panel--lead hero" aria-labelledby="hero-title">
       <p className="hero__kicker mono">{race.season} season complete</p>
@@ -36,6 +59,29 @@ function SeasonReview({ race }) {
       ) : (
         <RaceName race={race} id="hero-title" />
       )}
+      {constructor && (
+        <p className="hero__live hero__live--done">
+          <strong>{constructor.Constructor.name}</strong> won the constructors' title with{" "}
+          <strong className="mono">{constructor.points}</strong> points.
+        </p>
+      )}
+      {won.length > 0 && (
+        <dl className="hero__stats">
+          {stats.map(([label, value]) => (
+            <div key={label}>
+              <dt className="label">{label}</dt>
+              <dd className="mono">{value}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
+      {replays.sessions.length > 0 && (
+        <div>
+          <Link className="btn" to="/replay" viewTransition>
+            <FaPlay aria-hidden="true" /> Browse every replay
+          </Link>
+        </div>
+      )}
       <p className="hint">The new calendar appears here as soon as it's published.</p>
     </section>
   );
@@ -48,19 +94,25 @@ const Slot = ({ label, children, className = "" }) => (
 );
 
 /**
- * Two mirrored rows on a 12-column grid:
+ * Rows on a 12-column grid, top to bottom:
  *
- *   [ lead 4 ][        map 8        ]
- *   [    standings 8    ][  rail 4  ]
+ *   [ season bar                              ]
+ *   [ lead 5 ][ stage 7                       ]
+ *   [ standings 8            ][ rail 4        ]
+ *   [ paddock                                 ]
  *
- * The lead and the rail change with the race week; the rail stacks its
- * panels at their natural height so nothing is stretched over empty space.
+ * The stage plays a replay of the circuit the lead is about (or shows its
+ * map). The rail stacks its panels at their natural height; the standings
+ * panel stretches to the rail's bottom edge by showing as many driver rows
+ * as fit. From 761 to 1100 px the standings take the full
+ * width and the rail becomes two columns; below 761 px everything is one
+ * column in this order.
  *
- *  phase      lead                    rail
- *  buildup    next race + schedule    weather, last race
- *  weekend    session countdown       weather, last race
- *  result     race result             next race (compact), weather
- *  offseason  champion                last race
+ *  phase      lead                           stage about   rail
+ *  buildup    next race, schedule, weather   next race     last race, replays
+ *  weekend    session countdown, weather     next race     last race, replays
+ *  result     race result, replay button     last race     next race, replays
+ *  offseason  champions, replay link         last race     last race, replays
  *
  * Append ?phase=buildup|weekend|result|offseason to preview a phase.
  */
@@ -71,6 +123,8 @@ const Dashboard = ({ setAlert }) => {
   const [params] = useSearchParams();
   const next = useQuery({ queryKey: ["nextRace"], queryFn: fetchNextRace });
   const last = useQuery({ queryKey: ["lastRace"], queryFn: fetchLastRace });
+  // The rail's height sets how many standings rows fit beside it.
+  const [railEl, setRailEl] = useState(null);
 
   let top;
   let rail = null;
@@ -101,31 +155,48 @@ const Dashboard = ({ setAlert }) => {
           now,
         });
 
+    // Result and offseason look back, so the stage follows the last race.
+    const looksBack = phase === "result" || phase === "offseason";
+    const stageRace = looksBack ? last.data?.race ?? (last.isPending ? null : race) : race;
+
     let lead;
     if (phase === "offseason") {
       lead = <Slot label="the season review"><SeasonReview race={race} /></Slot>;
-      rail = <Slot label="the last race"><LastRace /></Slot>;
+      rail = (
+        <>
+          <Slot label="the last race"><LastRace /></Slot>
+          <Slot label="the replays"><LatestReplays /></Slot>
+        </>
+      );
     } else if (phase === "result") {
       lead = <Slot label="the race result"><LastRace lead /></Slot>;
       rail = (
         <>
           <Slot label="the next race"><RaceHero race={race} phase={phase} compact /></Slot>
-          <Slot label="the weather"><WeatherStrip race={race} now={now} /></Slot>
+          <Slot label="the replays"><LatestReplays /></Slot>
         </>
       );
     } else {
-      lead = <Slot label="the next race"><RaceHero race={race} phase={phase} /></Slot>;
+      lead = (
+        <Slot label="the next race">
+          <RaceHero race={race} phase={phase}>
+            <WeatherStrip race={race} now={now} />
+          </RaceHero>
+        </Slot>
+      );
       rail = (
         <>
-          <Slot label="the weather"><WeatherStrip race={race} now={now} /></Slot>
           <Slot label="the last race"><LastRace /></Slot>
+          <Slot label="the replays"><LatestReplays /></Slot>
         </>
       );
     }
     top = (
       <>
         {lead}
-        <Slot label="the map"><CircuitPanel race={race} /></Slot>
+        <Slot label="the circuit">
+          {stageRace ? <CircuitStage race={stageRace} /> : <Skeleton height={480} radius={6} />}
+        </Slot>
       </>
     );
   }
@@ -137,8 +208,14 @@ const Dashboard = ({ setAlert }) => {
       </ErrorBoundary>
       <div className="dash__top">{top}</div>
       <div className={`dash__mid ${rail ? "" : "dash__mid--solo"}`}>
-        <Slot label="the standings"><StandingsBox setAlert={setAlert} /></Slot>
-        {rail && <div className="dash__rail">{rail}</div>}
+        <Slot label="the standings" className="dash__standings">
+          <StandingsBox setAlert={setAlert} fitTo={railEl} />
+        </Slot>
+        {rail && (
+          <div className="dash__rail" ref={setRailEl}>
+            {rail}
+          </div>
+        )}
       </div>
       <Slot label="the paddock feed"><Paddock /></Slot>
     </main>

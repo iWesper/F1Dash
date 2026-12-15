@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { Link, useNavigate, useViewTransitionState } from "react-router";
 import { useQuery } from "@tanstack/react-query";
 import { AnimatePresence } from "motion/react";
@@ -16,9 +16,12 @@ import { useFavorites } from "../hooks/useFavorites";
 import { QueryError, SkeletonRows, State } from "./State";
 import TitleFight from "./TitleFight";
 
-// Rows shown before "Show all". Ten is the points-paying positions, and
-// keeps the panel about as tall as the rail beside it.
+// Fewest rows shown before "Show all". Ten is the points-paying positions.
+// Beside the rail the table grows to the rail's height (see `useFitRows`).
 const TOP_ROWS = 10;
+
+// Where the rail sits beside the standings instead of under them.
+const TWO_COLUMNS = "(min-width: 1101px)";
 
 const TABS = [
   ["drivers", "Drivers"],
@@ -93,11 +96,63 @@ function DriverRow({ row, leaderPts, before, favorites, onStar, showStar }) {
   );
 }
 
-function DriversTower({ data, setAlert }) {
+/**
+ * How many driver rows fit in `fitTo`'s height. The budget comes from the rail
+ * element, which doesn't depend on this panel, so the stretched panel can't
+ * feed back into its own row count. Returns TOP_ROWS without a rail or when
+ * the rail is under the panel.
+ */
+function useFitRows({ fitTo, total, listRef, toggleRef }) {
+  const [rows, setRows] = useState(TOP_ROWS);
+  const toggleBlock = useRef(0);
+
+  useLayoutEffect(() => {
+    const media = window.matchMedia(TWO_COLUMNS);
+    const measure = () => {
+      const list = listRef.current;
+      const panel = list?.closest(".panel");
+      if (!fitTo || !media.matches || !panel || list.children.length < 2) {
+        setRows(TOP_ROWS);
+        return;
+      }
+      const [first, second] = list.children;
+      const pitch = second.offsetTop - first.offsetTop;
+      const gap = pitch - first.offsetHeight;
+      const toggle = toggleRef.current;
+      if (toggle) {
+        toggleBlock.current = toggle.offsetHeight + parseFloat(getComputedStyle(toggle).marginTop);
+      }
+      const style = getComputedStyle(panel);
+      const above = list.getBoundingClientRect().top - panel.getBoundingClientRect().top;
+      const below = parseFloat(style.paddingBottom) + parseFloat(style.borderBottomWidth);
+      const room = fitTo.offsetHeight - above - below;
+      const fits = (space) => Math.floor((space + gap) / pitch);
+      // When every driver fits there is no toggle to leave room for.
+      const n = fits(room) >= total ? total : fits(room - toggleBlock.current);
+      setRows(Math.min(total, Math.max(TOP_ROWS, n)));
+    };
+    measure();
+    if (!fitTo) return undefined;
+    const observer = new ResizeObserver(measure);
+    observer.observe(fitTo);
+    media.addEventListener("change", measure);
+    return () => {
+      observer.disconnect();
+      media.removeEventListener("change", measure);
+    };
+  }, [fitTo, total, listRef, toggleRef]);
+
+  return rows;
+}
+
+function DriversTower({ data, setAlert, fitTo }) {
   const { user, enabled } = useAuth();
   const favorites = useFavorites({ setAlert });
   const navigate = useNavigate();
   const [expanded, setExpanded] = useState(false);
+  const listRef = useRef(null);
+  const toggleRef = useRef(null);
+  const shown = useFitRows({ fitTo, total: data.rows.length, listRef, toggleRef });
   const round = Number(data.round);
 
   // One extra request: positions after the previous round, for the ▲▼ column.
@@ -118,7 +173,7 @@ function DriversTower({ data, setAlert }) {
   };
 
   const towerClass = `tower ${enabled ? "tower--stars" : ""}`;
-  const rest = data.rows.slice(TOP_ROWS);
+  const rest = data.rows.slice(shown);
   const renderRow = (row) => (
     <DriverRow
       key={row.Driver.driverId}
@@ -142,8 +197,8 @@ function DriversTower({ data, setAlert }) {
         <span>+/−</span>
         {enabled && <span />}
       </div>
-      <ol className={towerClass} aria-label="Driver standings">
-        {data.rows.slice(0, TOP_ROWS).map(renderRow)}
+      <ol ref={listRef} className={towerClass} aria-label="Driver standings">
+        {data.rows.slice(0, shown).map(renderRow)}
       </ol>
       {rest.length > 0 && (
         <>
@@ -160,7 +215,7 @@ function DriversTower({ data, setAlert }) {
                 <ol
                   id="standings-rest"
                   className={towerClass}
-                  start={TOP_ROWS + 1}
+                  start={shown + 1}
                   aria-label="Driver standings, continued"
                 >
                   {rest.map(renderRow)}
@@ -169,13 +224,14 @@ function DriversTower({ data, setAlert }) {
             )}
           </AnimatePresence>
           <button
+            ref={toggleRef}
             type="button"
             className="tower__toggle"
             aria-expanded={expanded}
             aria-controls="standings-rest"
             onClick={() => setExpanded((v) => !v)}
           >
-            {expanded ? `Show top ${TOP_ROWS} only` : `Show all ${data.rows.length} drivers`}
+            {expanded ? `Show top ${shown} only` : `Show all ${data.rows.length} drivers`}
           </button>
         </>
       )}
@@ -221,7 +277,8 @@ function TeamsTower({ data }) {
   );
 }
 
-const StandingsBox = ({ setAlert }) => {
+/** `fitTo`: the element whose height the Drivers table fills (the dashboard's rail). */
+const StandingsBox = ({ setAlert, fitTo = null }) => {
   const [tab, setTab] = useState("drivers");
   const drivers = useQuery({ queryKey: ["standings", "drivers"], queryFn: fetchDriverStandings });
   // Teams load only once that tab is opened — saves a request on every visit.
@@ -291,7 +348,7 @@ const StandingsBox = ({ setAlert }) => {
         ) : (
           <m.div {...fadeIn}>
             {tab === "drivers" ? (
-              <DriversTower data={active.data} setAlert={setAlert} />
+              <DriversTower data={active.data} setAlert={setAlert} fitTo={fitTo} />
             ) : (
               <TeamsTower data={active.data} />
             )}

@@ -12,12 +12,17 @@ tokens only; a literal colour, radius or easing in a component is a bug.
 | Token | Use |
 | --- | --- |
 | `--bg`, `--surface-1/2/3` | Page, panels, rows/inputs, hover/empty bars. Flat; separated by `--line` hairlines, never shadows. |
-| `--text`, `--text-dim`, `--text-faint` | Primary, secondary, labels. All AA on `--surface-1`. |
+| `--text`, `--text-dim`, `--text-faint` | Primary, secondary, labels. All AA on `--surface-1` and `--surface-2` (faint text isn't for `--surface-3`). |
 | `--red` | The primary action and "now" (next race, live session). Nothing else is red. |
 | `--purple` | Overall best, e.g. fastest lap. |
 | `--green` | A gain: places made up, positions climbed. |
 | `--yellow` | Caution: errors that can be retried, favourites. |
 | `--rain` | Chance of rain in the weather strip. |
+
+Two exceptions keep F1's own conventions in the race replay, where readers
+expect them: tyre compounds (`--tyre-*`: soft red, medium yellow, hard white,
+intermediate green, wet blue) and the telemetry brake trace (red, beside a
+green throttle). Both are data, not decoration, and appear nowhere else.
 
 Team colours (`src/data/teams.js`) appear only as the 4px bar beside a driver
 or team, and as chart lines. Purple/green/yellow carry meaning; never use them
@@ -58,6 +63,7 @@ Rule: motion has to explain a change. Anything triggered constantly gets none.
 | Toast, mobile menu | Slide + fade from the edge they belong to; exit faster than entry | Standard for things that appear |
 | Calendar "show completed" | Height opens | Stops the page jumping |
 | Map | Fly-in, line draws, marker laps | The one showpiece |
+| Dashboard replay preview | Cars run the first laps on a loop; pauses off-screen, with a pause button | Cars moving is the data, not decoration |
 | Countdown, search, hover, keyboard nav | **None** | Repeated constantly; motion would read as lag |
 
 - Curves: `--ease-out` for entering/leaving, `--ease-in-out` for moving on
@@ -67,7 +73,10 @@ Rule: motion has to explain a change. Anything triggered constantly gets none.
   the constants in `src/motion.js`. Only animate `transform` and `opacity`.
 - Reduced motion: movement is removed, opacity/colour feedback stays
   (`MotionConfig reducedMotion="user"`, plus the media query in `styles.css`).
-  The map skips the flight and the lap.
+  The map skips the flight and the lap. The dashboard replay preview starts
+  paused on a still frame; its play button is the reader's choice.
+- Anything that moves on its own for more than five seconds has a visible
+  pause control (WCAG 2.2.2).
 
 ## Icon
 
