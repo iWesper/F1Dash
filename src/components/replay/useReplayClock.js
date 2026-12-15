@@ -1,14 +1,21 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { createClock } from "../../replay/clock";
+import { createClock, SPEEDS } from "../../replay/clock";
 
 /**
  * One requestAnimationFrame loop per replay: advance the clock, then run
  * every registered frame callback (canvases) with the current time. Frame
  * callbacks decide themselves whether anything needs redrawing.
+ * `initialSpeed` seeds the playback speed; anything not in SPEEDS falls back to 8.
  */
-export function useReplayClock(model, initialTime) {
+export function useReplayClock(model, initialTime, initialSpeed) {
   const clock = useMemo(
-    () => createClock({ start: initialTime ?? model.start, end: model.end, rewindTo: model.start }),
+    () =>
+      createClock({
+        start: initialTime ?? model.start,
+        end: model.end,
+        rewindTo: model.start,
+        speed: SPEEDS.includes(initialSpeed) ? initialSpeed : 8,
+      }),
     // A new model (another session) gets a new clock; initialTime only seeds it.
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [model],

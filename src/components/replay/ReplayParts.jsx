@@ -332,6 +332,8 @@ const KEYS = [
   [["[", "]"], "Slower or faster"],
   [["F"], "Follow the focused car"],
   [["↑", "↓"], "Move between drivers in a list"],
+  [["+", "−"], "Zoom the map in or out"],
+  [["0"], "Reset the map view"],
   [["?"], "Show this list"],
 ];
 

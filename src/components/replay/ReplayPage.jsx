@@ -147,9 +147,15 @@ function Replay({ manifest, positions, season, round, kind }) {
     // Only read on mount; later changes come from the clock itself.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [model]);
-  const replay = useReplayClock(model, initialT);
+  // The last chosen speed (Number(null) is 0, which useReplayClock maps to the default 8).
+  const replay = useReplayClock(model, initialT, Number(store.get("replay.speed")));
   const { clock } = replay;
   const state = useClockState(replay);
+
+  // Remember the playback speed, like the chosen view.
+  useEffect(() => {
+    store.set("replay.speed", String(state.speed));
+  }, [state.speed]);
   const frame = useMemo(() => frameAt(model, state.time), [model, state.time]);
   const raceControl = useMemo(() => raceControlAt(manifest, state.time, 8), [manifest, state.time]);
 
@@ -200,6 +206,7 @@ function Replay({ manifest, positions, season, round, kind }) {
   const [keysOpen, setKeysOpen] = useState(false);
 
   // Keyboard: Space, ←/→ (±5 s), Shift+←/→ (±1 lap), [ and ] (speed), F (follow), ? (this list).
+  // +/−/0 (map zoom and reset) are handled by TrackCanvas itself.
   // Listed in KeysDialog: keep the two in step.
   useEffect(() => {
     const onKey = (e) => {

@@ -82,6 +82,7 @@ export function TrackCanvas({
   live.current.focus = focus;
   const cam = useRef({ ...freshCam(), version: 0 });
   const zoomRef = useRef(null); // zoomBy, set up with the canvas
+  const resetRef = useRef(null); // reset, so the canvas effect can call it from a key handler
   const [zoomed, setZoomed] = useState(false);
   const is3d = mode === "3d" && geo.hasElevation;
   const chunks = useMemo(
@@ -512,6 +513,23 @@ export function TrackCanvas({
     canvas.addEventListener("pointerup", onUp);
     canvas.addEventListener("pointercancel", onCancel);
     canvas.addEventListener("wheel", onWheel, { passive: false });
+
+    // + / − zoom and 0 resets the map, like the buttons. Ignored while typing,
+    // with a modifier, while a dialog is open, and while the map is hidden.
+    const onKey = (e) => {
+      if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey) return;
+      if (document.querySelector("dialog[open]")) return;
+      if (size.width === 0) return;
+      const el = document.activeElement;
+      if (el?.isContentEditable || el?.tagName === "TEXTAREA" || el?.tagName === "SELECT" || (el?.tagName === "INPUT" && el.type !== "range")) return;
+      if (e.key === "+" || e.key === "=") zoomBy(ZOOM_STEP);
+      else if (e.key === "-" || e.key === "_") zoomBy(1 / ZOOM_STEP);
+      else if (e.key === "0") resetRef.current?.();
+      else return;
+      e.preventDefault();
+    };
+    window.addEventListener("keydown", onKey);
+
     return () => {
       off();
       ro.disconnect();
@@ -520,6 +538,7 @@ export function TrackCanvas({
       canvas.removeEventListener("pointerup", onUp);
       canvas.removeEventListener("pointercancel", onCancel);
       canvas.removeEventListener("wheel", onWheel);
+      window.removeEventListener("keydown", onKey);
       zoomRef.current = null;
     };
   }, [model, geo, replay, chunks, labels, onFocus, is3d]);
@@ -533,6 +552,7 @@ export function TrackCanvas({
     if (canvasRef.current) canvasRef.current.style.touchAction = "";
     setZoomed(false);
   };
+  resetRef.current = reset;
 
   return (
     <div ref={wrapRef} className={`rp-track ${is3d ? "rp-track--3d" : ""} ${zoomed && !is3d ? "rp-track--zoomed" : ""} ${className}`}>
