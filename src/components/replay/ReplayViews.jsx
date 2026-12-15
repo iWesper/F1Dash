@@ -16,7 +16,13 @@ function DriverHead({ row, as: H = "h2" }) {
     <header className="rp-driver" style={{ "--team": row.colour }}>
       <H className="rp-driver__name">{row.fullName ?? row.name}</H>
       <p className="panel__meta">
-        {row.team} · {row.rank ? `P${row.rank}` : "Out"} · <Tyre compound={row.compound} age={row.tyreAge} />
+        {row.team} · {row.dns ? "Did not start" : row.rank ? `P${row.rank}` : "Out"}
+        {!row.dns && (
+          <>
+            {" · "}
+            <Tyre compound={row.compound} age={row.tyreAge} />
+          </>
+        )}
       </p>
     </header>
   );

@@ -348,6 +348,8 @@ export function frameAt(model, t) {
     const atLap = Math.max(1, lap);
     const stint = (stintsBy.get(n) ?? []).find((s) => s.lapStart <= atLap && (s.lapEnd ?? Infinity) >= atLap) ?? null;
     const retired = manifest.retired[n] != null && t >= manifest.retired[n];
+    // A car that never started is stamped as retiring at lights out; real lap-1 retirements come well after it.
+    const dns = retired && manifest.retired[n] <= manifest.clock.lightsOut + 1;
     const finished = manifest.finished[n] != null && t >= manifest.finished[n];
     const pitList = pitsBy.get(n) ?? [];
     const pitting = pitList.find((p) => t >= p.t && t < p.t + (p.laneS ?? 25));
@@ -371,6 +373,7 @@ export function frameAt(model, t) {
       pits: pitList.filter((p) => p.t <= t).length,
       inPit: Boolean(pitting),
       retired,
+      dns,
       finished,
     };
   });
@@ -441,7 +444,7 @@ export const raceControlAt = (manifest, t, limit = 8) => {
 };
 
 export const fmtGap = (row) => {
-  if (row.retired) return "OUT";
+  if (row.retired) return row.dns ? "DNS" : "OUT";
   if (row.rank === 1) return "Leader";
   if (row.gap == null) return "—";
   if (row.lapsDown) return `+${row.lapsDown} L`;

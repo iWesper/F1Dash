@@ -157,7 +157,11 @@ export function TelemetryReadout({ row, tele, status, onRetry, big = false, hasD
           <PassFacts row={row} />
         </dl>
         <p className="panel__note rp-tele__note">
-          {row.retired ? `Retired${row.lap ? ` on lap ${row.lap}` : ""}.` : "Speed, pedals and gear weren't processed for this session."}
+          {row.dns
+            ? "Did not start."
+            : row.retired
+              ? `Retired${row.lap ? ` on lap ${row.lap}` : ""}.`
+              : "Speed, pedals and gear weren't processed for this session."}
         </p>
       </div>
     );

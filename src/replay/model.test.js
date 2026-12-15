@@ -197,6 +197,21 @@ describe("frameAt", () => {
     expect(fmtGap(f.rows.at(-1))).toBe("OUT");
   });
 
+  it("flags cars that never started (retired at lights out) as DNS, not OUT", () => {
+    // Car 1 is stamped as retiring exactly at lights out; car 2 retires later, on lap 1 proper.
+    const dnsManifest = { ...manifest, retired: { 1: 1, 2: 18 } };
+    const dnsModel = createModel(dnsManifest, positions);
+    const f = frameAt(dnsModel, 18.5);
+    const dnsRow = f.rows.find((r) => r.code === "AAA");
+    const outRow = f.rows.find((r) => r.code === "BBB");
+    expect(dnsRow.retired).toBe(true);
+    expect(dnsRow.dns).toBe(true);
+    expect(outRow.retired).toBe(true);
+    expect(outRow.dns).toBe(false);
+    expect(fmtGap(dnsRow)).toBe("DNS");
+    expect(fmtGap(outRow)).toBe("OUT");
+  });
+
   it("tracks the fastest completed lap so far", () => {
     expect(frameAt(model, 6.5).fastest).toBeNull();
     expect(frameAt(model, 14).fastest).toMatchObject({ n: 1, lap: 2, dur: 6 });
