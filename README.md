@@ -29,7 +29,7 @@ Every Grand Prix and sprint since 2023, replayed car by car.
 
 The home page changes with where the season is: build-up, race weekend, result, or off-season. The result view shows the podium, fastest lap and biggest climb beside a live preview of the race at that circuit. Add `?phase=buildup|weekend|result|offseason` to preview any of them.
 
-![Dashboard in the result phase](docs/screenshots/dashboard.webp)
+![Dashboard in the off-season: the champion beside a preview of the last race](docs/screenshots/dashboard.webp)
 
 ### Everything else
 
