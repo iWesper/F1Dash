@@ -32,6 +32,7 @@ const Calendar = lazy(() => import("./components/Calendar"));
 const DriverPage = lazy(() => import("./components/DriverPage"));
 const ReplayIndex = lazy(() => import("./components/replay/ReplayIndex"));
 const ReplayPage = lazy(() => import("./components/replay/ReplayPage"));
+const Credits = lazy(() => import("./components/Credits"));
 const NotFound = lazy(() => import("./components/NotFound"));
 
 // One cache for the whole app: panels that share data (schedule, standings)
@@ -206,6 +207,7 @@ const router = createBrowserRouter([
       // A replay link trimmed back to its season lands on that season's list.
       { path: "/replay/:season", loader: ({ params }) => redirect(`/replay?season=${encodeURIComponent(params.season)}`) },
       { path: "/replay/:season/:round/:kind?", element: <ReplayPage /> },
+      { path: "/credits", element: <Credits /> },
       { path: "*", element: <NotFound /> },
     ],
   },

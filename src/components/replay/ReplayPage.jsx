@@ -357,6 +357,21 @@ function Replay({ manifest, positions, season, round, kind }) {
       <div className="rp-dock">
         <FocusLine row={focusRow} tele={tele} />
         <Timeline model={model} clock={clock} state={state} frame={frame} focus={focus} onKeys={() => setKeysOpen(true)} />
+        {/* OpenF1's licence asks for credit wherever its data is shown; the dock is on screen in every view. */}
+        <p className="rp-credit">
+          Data:{" "}
+          <a href="https://openf1.org" rel="noreferrer">
+            OpenF1
+          </a>{" "}
+          (
+          <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/" rel="noreferrer">
+            CC BY-NC-SA 4.0
+          </a>
+          ) ·{" "}
+          <Link to="/credits" viewTransition>
+            Credits
+          </Link>
+        </p>
       </div>
       <KeysDialog open={keysOpen} onClose={() => setKeysOpen(false)} />
 

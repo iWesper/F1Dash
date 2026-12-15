@@ -76,6 +76,11 @@
   background: var(--surface-1);
   border-top: 1px solid var(--line);
 }
+/* The data credit: one quiet line under the timeline. */
+.rp-credit { margin: var(--sp-1) 0 0; font-size: var(--fs-xs); line-height: 1.4; color: var(--text-faint); text-align: right; }
+.rp-credit a { color: var(--text-faint); text-decoration: underline; border-radius: var(--r-sm); }
+.rp-credit a:hover { color: var(--text-dim); }
+.rp-credit a:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
 .rp-timeline {
   display: grid;
   grid-template-columns: auto auto auto minmax(0, 1fr) auto auto;
@@ -432,6 +437,7 @@
   .rp-head__name { font-size: var(--fs-md); }
   .rp-head__meta { display: none; }
 
+  .rp-credit { flex: 0 0 auto; margin: 0; white-space: nowrap; }
   .rp-dock { display: flex; align-items: center; gap: var(--sp-4); padding: var(--sp-2) var(--gutter); }
   .rp .rp-focusline { display: flex; flex: 0 0 auto; margin-bottom: 0; }
   .rp-dock .rp-timeline { flex: 1 1 auto; min-width: 0; grid-template-columns: auto auto minmax(0, 1fr) auto; gap: var(--sp-2); }
