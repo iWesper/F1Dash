@@ -15,7 +15,7 @@ import { FIRST_REPLAY_SEASON, replayPath, useReplayIndex } from "../../replay/ca
 import { fetchManifest, fetchPositions, fetchTelemetry } from "../../replay/source";
 import { sectorBoundaries, trackGeometry } from "../../replay/track";
 import { QueryError, State } from "../State";
-import { FLAG_LABEL, FocusLine, KeysDialog, RaceStatus } from "./ReplayParts";
+import { FLAG_LABEL, FocusLine, KeysDialog, RaceStatus, TrackOutline } from "./ReplayParts";
 import { Timeline } from "./Timeline";
 import { useClockState, useReplayClock } from "./useReplayClock";
 import { VIEWS } from "./ReplayViews";
@@ -88,24 +88,13 @@ function ReplayTitle({ session: s, kind }) {
  * while the cars load instead of a bare spinner.
  */
 function ReplayLoading({ manifest, kind }) {
-  const { outline } = manifest.track;
-  const xs = outline.map((p) => p[0]);
-  const ys = outline.map((p) => -p[1]); // north-up: the data's y grows northwards
-  const minX = Math.min(...xs);
-  const minY = Math.min(...ys);
-  const w = Math.max(...xs) - minX;
-  const h = Math.max(...ys) - minY;
-  const pad = Math.max(w, h) * 0.05;
-  const points = outline.map((p, i) => `${xs[i]},${ys[i]}`).join(" ");
   return (
     <main className="rp rp--loading" id="main">
       <header className="rp-head">
         <ReplayTitle session={manifest.session} kind={kind} />
       </header>
       <div className="rp-loading">
-        <svg className="rp-loading__track" viewBox={`${minX - pad} ${minY - pad} ${w + 2 * pad} ${h + 2 * pad}`} aria-hidden="true">
-          <polygon points={points} vectorEffect="non-scaling-stroke" />
-        </svg>
+        <TrackOutline outline={manifest.track.outline} className="rp-loading__track" />
         <div className="rp-loading__note" role="status">
           <span className="spinner" aria-hidden="true" />
           Loading cars…

@@ -7,6 +7,7 @@ const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 const easeOut = (t) => 1 - (1 - t) ** 3;
 
 const CHUNK = 6; // outline segments drawn as one depth-sorted piece in 3D
+const PREVIEW_INSET = 52; // px kept clear above and below the track in preview mode
 const TOOLS_GAP = 8; // px between the overlaid controls and the track
 const FOLLOW_ZOOM = 3.2; // the follow camera's default magnification over the overview
 const FOLLOW_ZOOM_RANGE = [1.5, 12];
@@ -63,6 +64,10 @@ const chunkIndices = (n, closed) => {
  * while following), and a zoomed map pans by dragging in 2D or with two
  * fingers. Click a car to focus it. Cars are drawn from the shared clock every
  * frame something changed; React never re-renders at frame rate.
+ *
+ * `preview` is the passive variant for the dashboard teaser: no controls, no
+ * input handlers (the page scrolls over it) and no labels. `label` replaces
+ * the canvas description.
  */
 export function TrackCanvas({
   model,
@@ -77,6 +82,8 @@ export function TrackCanvas({
   mode = "2d",
   onModeChange,
   className = "",
+  preview = false,
+  label,
 }) {
   const wrapRef = useRef(null);
   const canvasRef = useRef(null);
@@ -143,6 +150,7 @@ export function TrackCanvas({
 
     // Keep the track clear of the overlaid controls, wherever the layout puts them.
     const reserve = () => {
+      if (preview) return { top: PREVIEW_INSET, bottom: PREVIEW_INSET }; // the teaser's overlay: lap counter above, watch link below
       const tools = wrap.querySelector(".rp-track__tools");
       if (!tools?.offsetHeight) return { top: 0, bottom: 0 };
       const w = wrap.getBoundingClientRect();
@@ -352,7 +360,7 @@ export function TrackCanvas({
       const placed = [];
       const labelled = new Set();
       for (const c of [...cars].reverse()) {
-        if (labels !== "all" && !c.focused) continue;
+        if (preview || (labels !== "all" && !c.focused)) continue;
         if (placed.every(([lx, ly]) => Math.abs(lx - c.px) > 30 || Math.abs(ly - c.py) > 11)) {
           placed.push([c.px, c.py]);
           labelled.add(c.d.number);
@@ -516,11 +524,13 @@ export function TrackCanvas({
       pinch = null;
       drag = null;
     };
-    canvas.addEventListener("pointerdown", onDown);
-    canvas.addEventListener("pointermove", onMove);
-    canvas.addEventListener("pointerup", onUp);
-    canvas.addEventListener("pointercancel", onCancel);
-    canvas.addEventListener("wheel", onWheel, { passive: false });
+    if (!preview) {
+      canvas.addEventListener("pointerdown", onDown);
+      canvas.addEventListener("pointermove", onMove);
+      canvas.addEventListener("pointerup", onUp);
+      canvas.addEventListener("pointercancel", onCancel);
+      canvas.addEventListener("wheel", onWheel, { passive: false });
+    }
 
     // + / − zoom and 0 resets the map, like the buttons. Ignored while typing,
     // with a modifier, while a dialog is open, and while the map is hidden.
@@ -536,7 +546,7 @@ export function TrackCanvas({
       else return;
       e.preventDefault();
     };
-    window.addEventListener("keydown", onKey);
+    if (!preview) window.addEventListener("keydown", onKey);
 
     return () => {
       off();
@@ -549,7 +559,7 @@ export function TrackCanvas({
       window.removeEventListener("keydown", onKey);
       zoomRef.current = null;
     };
-  }, [model, geo, replay, chunks, labels, onFocus, is3d]);
+  }, [model, geo, replay, chunks, labels, onFocus, is3d, preview]);
 
   const turn = (by) => {
     cam.current.yaw += by;
@@ -565,71 +575,87 @@ export function TrackCanvas({
   const gone = focus != null && offMap(model.manifest, focus, replay.clock.time);
 
   return (
-    <div ref={wrapRef} className={`rp-track ${is3d ? "rp-track--3d" : ""} ${zoomed && !is3d ? "rp-track--zoomed" : ""} ${className}`}>
+    <div
+      ref={wrapRef}
+      className={`rp-track ${is3d && !preview ? "rp-track--3d" : ""} ${zoomed && !is3d ? "rp-track--zoomed" : ""} ${preview ? "rp-track--preview" : ""} ${className}`}
+    >
       <canvas
         ref={canvasRef}
         role="img"
-        aria-label={`Track map${is3d ? ` in 3D, height exaggerated ${geo.exaggeration} times` : ""}, showing every car${geo.drsZones.length ? ` and ${geo.drsZones.length} DRS zones` : ""}. The timing table lists the same order.`}
+        aria-label={
+          label ??
+          `Track map${is3d ? ` in 3D, height exaggerated ${geo.exaggeration} times` : ""}, showing every car${geo.drsZones.length ? ` and ${geo.drsZones.length} DRS zones` : ""}. The timing table lists the same order.`
+        }
       />
-      <div className="rp-track__tools">
-        {onFollowChange && (
-          <button
-            type="button"
-            className="btn btn--sm"
-            onClick={() => onFollowChange(!follow)}
-            disabled={gone}
-            aria-pressed={gone ? false : follow}
-            title={gone ? `${focusCode ?? "This car"} is out of the race` : "Follow the focused car (F)"}
-          >
-            {follow && !gone ? `Following ${focusCode ?? ""}` : "Follow"}
-          </button>
-        )}
-        {geo.hasElevation && onModeChange && (
-          <div className="seg seg--sm" role="group" aria-label="Track view">
-            {[
-              ["2d", "2D"],
-              ["3d", "3D"],
-            ].map(([id, label]) => (
-              <button
-                key={id}
-                type="button"
-                className={`seg__btn ${mode === id ? "is-active" : ""}`}
-                aria-pressed={mode === id}
-                onClick={() => onModeChange(id)}
-              >
-                <span className="seg__text">{label}</span>
-              </button>
-            ))}
+      {!preview && (
+        <div className="rp-track__tools">
+          {onFollowChange && (
+            <button
+              type="button"
+              className="btn btn--sm"
+              onClick={() => onFollowChange(!follow)}
+              disabled={gone}
+              aria-pressed={gone ? false : follow}
+              title={gone ? `${focusCode ?? "This car"} is out of the race` : "Follow the focused car (F)"}
+            >
+              {follow && !gone ? `Following ${focusCode ?? ""}` : "Follow"}
+            </button>
+          )}
+          {geo.hasElevation && onModeChange && (
+            <div className="seg seg--sm" role="group" aria-label="Track view">
+              {[
+                ["2d", "2D"],
+                ["3d", "3D"],
+              ].map(([id, label]) => (
+                <button
+                  key={id}
+                  type="button"
+                  className={`seg__btn ${mode === id ? "is-active" : ""}`}
+                  aria-pressed={mode === id}
+                  onClick={() => onModeChange(id)}
+                >
+                  <span className="seg__text">{label}</span>
+                </button>
+              ))}
+            </div>
+          )}
+          <div className="seg seg--sm rp-track__zoom" role="group" aria-label="Zoom">
+            <button
+              type="button"
+              className="seg__btn"
+              onClick={() => zoomRef.current?.(1 / ZOOM_STEP)}
+              aria-label="Zoom out"
+              title="Zoom out (scroll or pinch)"
+            >
+              <FaMinus aria-hidden="true" />
+            </button>
+            <button type="button" className="seg__btn" onClick={() => zoomRef.current?.(ZOOM_STEP)} aria-label="Zoom in" title="Zoom in (scroll or pinch)">
+              <FaPlus aria-hidden="true" />
+            </button>
           </div>
-        )}
-        <div className="seg seg--sm rp-track__zoom" role="group" aria-label="Zoom">
-          <button type="button" className="seg__btn" onClick={() => zoomRef.current?.(1 / ZOOM_STEP)} aria-label="Zoom out" title="Zoom out (scroll or pinch)">
-            <FaMinus aria-hidden="true" />
-          </button>
-          <button type="button" className="seg__btn" onClick={() => zoomRef.current?.(ZOOM_STEP)} aria-label="Zoom in" title="Zoom in (scroll or pinch)">
-            <FaPlus aria-hidden="true" />
-          </button>
+          {is3d && onModeChange && (
+            <>
+              <button type="button" className="btn btn--sm btn--icon rp-track__turn" onClick={() => turn(-Math.PI / 4)} aria-label="Rotate the view left">
+                <FaArrowRotateLeft aria-hidden="true" />
+              </button>
+              <button type="button" className="btn btn--sm btn--icon rp-track__turn" onClick={() => turn(Math.PI / 4)} aria-label="Rotate the view right">
+                <FaArrowRotateRight aria-hidden="true" />
+              </button>
+            </>
+          )}
+          {(is3d || zoomed) && (
+            <button type="button" className="btn btn--sm" onClick={reset}>
+              Reset view
+            </button>
+          )}
         </div>
-        {is3d && onModeChange && (
-          <>
-            <button type="button" className="btn btn--sm btn--icon rp-track__turn" onClick={() => turn(-Math.PI / 4)} aria-label="Rotate the view left">
-              <FaArrowRotateLeft aria-hidden="true" />
-            </button>
-            <button type="button" className="btn btn--sm btn--icon rp-track__turn" onClick={() => turn(Math.PI / 4)} aria-label="Rotate the view right">
-              <FaArrowRotateRight aria-hidden="true" />
-            </button>
-          </>
-        )}
-        {(is3d || zoomed) && (
-          <button type="button" className="btn btn--sm" onClick={reset}>
-            Reset view
-          </button>
-        )}
-      </div>
-      <span className="rp-track__scale">
-        {geo.drsZones.length > 0 && <span className="rp-track__drs">DRS zones</span>}
-        {is3d && <span className="mono">Height ×{geo.exaggeration}</span>}
-      </span>
+      )}
+      {!preview && (
+        <span className="rp-track__scale">
+          {geo.drsZones.length > 0 && <span className="rp-track__drs">DRS zones</span>}
+          {is3d && <span className="mono">Height ×{geo.exaggeration}</span>}
+        </span>
+      )}
     </div>
   );
 }

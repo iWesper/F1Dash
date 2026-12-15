@@ -25,6 +25,26 @@ export function Tyre({ compound, age }) {
   );
 }
 
+/**
+ * The track outline as a quiet SVG, north-up. It fills the width of its
+ * parent's box (set the size through `className`); used while the cars load.
+ */
+export function TrackOutline({ outline, className }) {
+  const xs = outline.map((p) => p[0]);
+  const ys = outline.map((p) => -p[1]); // north-up: the data's y grows northwards
+  const minX = Math.min(...xs);
+  const minY = Math.min(...ys);
+  const w = Math.max(...xs) - minX;
+  const h = Math.max(...ys) - minY;
+  const pad = Math.max(w, h) * 0.05;
+  const points = outline.map((p, i) => `${xs[i]},${ys[i]}`).join(" ");
+  return (
+    <svg className={className} viewBox={`${minX - pad} ${minY - pad} ${w + 2 * pad} ${h + 2 * pad}`} aria-hidden="true">
+      <polygon points={points} vectorEffect="non-scaling-stroke" />
+    </svg>
+  );
+}
+
 export const FLAG_LABEL = {
   FORMATION: "Formation",
   GREEN: "Green",

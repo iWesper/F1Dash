@@ -1,0 +1,21 @@
+/* ---- Replay teaser: the dashboard stage's autoplaying preview ---- */
+.rt { container-type: inline-size; width: 100%; }
+.rt__stage { position: relative; width: 100%; aspect-ratio: 16 / 10; overflow: hidden; background: var(--surface-1); }
+@container (max-width: 599px) {
+  .rt__stage { aspect-ratio: 4 / 3; }
+}
+.rt__stage-hit { position: absolute; inset: 0; cursor: pointer; display: grid; place-items: center; }
+.rt__outline { width: 80%; height: 80%; }
+.rt__outline polygon { fill: none; stroke: var(--surface-3); stroke-width: 6px; stroke-linejoin: round; }
+.rt .rp-track--preview canvas { cursor: pointer; }
+
+/* The overlay lets pointer events through except on its own controls, so the page scrolls over the stage. */
+.rt__overlay { position: absolute; inset: 0; padding: var(--sp-3); display: grid; grid-template-columns: 1fr auto; grid-template-rows: auto 1fr auto; gap: var(--sp-3); pointer-events: none; }
+.rt__overlay > * { pointer-events: auto; }
+
+.rt__info { grid-column: 1; grid-row: 1; display: flex; flex-direction: column; gap: 2px; min-width: 0; pointer-events: none; }
+.rt__lap { font-size: var(--fs-md); font-weight: 700; color: var(--text); }
+.rt__name { font-size: var(--fs-xs); color: var(--text-dim); }
+.rt__toggle { grid-column: 2; grid-row: 1; }
+.rt__watch { grid-column: 1; grid-row: 3; justify-self: start; }
+.rt__note { grid-column: 2; grid-row: 3; align-self: end; margin: 0; pointer-events: none; }
