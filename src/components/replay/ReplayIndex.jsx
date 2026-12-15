@@ -12,11 +12,12 @@ import { countryToCode, Flag } from "../../utils/flags";
 import { fmtDay, shortName } from "../../utils/race";
 import { QueryError, Skeleton, State } from "../State";
 
+// Kept for the tab only: a reveal shouldn't spoil races added next month.
 const RESULTS_KEY = "replay.showResults";
 
 const readFlag = () => {
   try {
-    return localStorage.getItem(RESULTS_KEY) === "1";
+    return sessionStorage.getItem(RESULTS_KEY) === "1";
   } catch {
     return false;
   }
@@ -53,7 +54,7 @@ export default function ReplayIndex() {
     const next = !showResults;
     setShowResults(next);
     try {
-      localStorage.setItem(RESULTS_KEY, next ? "1" : "0");
+      sessionStorage.setItem(RESULTS_KEY, next ? "1" : "0");
     } catch {
       /* private mode: the choice just isn't remembered */
     }

@@ -3,16 +3,17 @@
 // then hands a model and a shared playback clock to the chosen view.
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { useParams, useSearchParams } from "react-router";
+import { Link, useParams, useSearchParams } from "react-router";
+import { FaVolumeHigh } from "react-icons/fa6";
 import { useQuery } from "@tanstack/react-query";
 import { NotFoundError } from "../../api/http";
 import { SPEEDS } from "../../replay/clock";
 import { createModel, fmtGap, frameAt, raceControlAt, telemetryAt } from "../../replay/model";
-import { FIRST_REPLAY_SEASON } from "../../replay/catalog";
+import { FIRST_REPLAY_SEASON, replayPath, useReplayIndex } from "../../replay/catalog";
 import { fetchManifest, fetchPositions, fetchTelemetry } from "../../replay/source";
 import { sectorBoundaries, trackGeometry } from "../../replay/track";
 import { QueryError, State } from "../State";
-import { FLAG_LABEL, RaceStatus } from "./ReplayParts";
+import { FLAG_LABEL, KeysDialog, RaceStatus } from "./ReplayParts";
 import { Timeline } from "./Timeline";
 import { useClockState, useReplayClock } from "./useReplayClock";
 import { VIEWS } from "./ReplayViews";
@@ -143,10 +144,14 @@ function Replay({ manifest, positions, season, round, kind }) {
   const tele = telemetryAt(teleQuery.data?.arrays, state.time);
   const teleStatus = !teleFile ? "none" : teleQuery.isError ? "error" : teleQuery.isPending ? "loading" : "ready";
 
-  // Keyboard: Space, ←/→ (±5 s), Shift+←/→ (±1 lap), [ and ] (speed), F (follow).
+  const [keysOpen, setKeysOpen] = useState(false);
+
+  // Keyboard: Space, ←/→ (±5 s), Shift+←/→ (±1 lap), [ and ] (speed), F (follow), ? (this list).
+  // Listed in KeysDialog: keep the two in step.
   useEffect(() => {
     const onKey = (e) => {
       if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey || isTyping(document.activeElement)) return;
+      if (document.querySelector("dialog[open]")) return; // the shortcut list or search is on top
       const tag = document.activeElement?.tagName;
       const dir = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
       if (e.key === " ") {
@@ -161,6 +166,8 @@ function Replay({ manifest, positions, season, round, kind }) {
         clock.setSpeed(SPEEDS[Math.max(0, Math.min(SPEEDS.length - 1, i))]);
       } else if (e.key === "f" || e.key === "F") {
         setFollow((f) => !f);
+      } else if (e.key === "?") {
+        setKeysOpen(true);
       }
     };
     window.addEventListener("keydown", onKey);
@@ -178,6 +185,11 @@ function Replay({ manifest, positions, season, round, kind }) {
   const [announce, setAnnounce] = useState("");
 
   const s = manifest.session;
+  // Both sessions of a sprint weekend, when both are baked: switch without the index.
+  const weekend = useReplayIndex().find(season, round);
+  const otherKind = kind === "sprint" ? "race" : "sprint";
+  const keepView = params.get("view") ? `?view=${params.get("view")}` : "";
+
   useEffect(() => {
     const prev = document.title;
     document.title = `${s.season} ${s.raceName}${kind === "sprint" ? " Sprint" : ""} replay · F1 Dash`;
@@ -203,6 +215,22 @@ function Replay({ manifest, positions, season, round, kind }) {
         </div>
         <RaceStatus frame={frame} />
         <div className="rp-head__tools">
+          {weekend[otherKind] && (
+            <nav className="seg seg--sm rp-head__kinds" aria-label="Session">
+              {["sprint", "race"].map((k) => (
+                <Link
+                  key={k}
+                  to={`${replayPath({ season, round, kind: k })}${keepView}`}
+                  replace
+                  viewTransition
+                  className={`seg__btn ${kind === k ? "is-active" : ""}`}
+                  aria-current={kind === k ? "page" : undefined}
+                >
+                  <span className="seg__text">{k === "race" ? "Race" : "Sprint"}</span>
+                </Link>
+              ))}
+            </nav>
+          )}
           <div className="seg seg--sm" role="group" aria-label="View">
             {Object.entries(VIEWS)
               .filter(([, v]) => !(isPhone && v.desktopOnly))
@@ -215,9 +243,11 @@ function Replay({ manifest, positions, season, round, kind }) {
           <button
             type="button"
             className="btn btn--sm rp-head__announce"
+            aria-label="Read race state"
             onClick={() => setAnnounce(describe(frame, focusRow, frame.flag === "GREEN" ? "green flag" : FLAG_LABEL[frame.flag].toLowerCase()))}
           >
-            Read race state
+            <FaVolumeHigh aria-hidden="true" />
+            <span className="rp-head__announce-text">Read race state</span>
           </button>
         </div>
       </header>
@@ -225,8 +255,9 @@ function Replay({ manifest, positions, season, round, kind }) {
       <Component {...props} />
 
       <div className="rp-dock">
-        <Timeline model={model} clock={clock} state={state} frame={frame} focus={focus} />
+        <Timeline model={model} clock={clock} state={state} frame={frame} focus={focus} onKeys={() => setKeysOpen(true)} />
       </div>
+      <KeysDialog open={keysOpen} onClose={() => setKeysOpen(false)} />
 
       <div className="visually-hidden" role="status" aria-live="polite">
         {announce}

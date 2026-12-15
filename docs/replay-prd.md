@@ -41,12 +41,19 @@ video, for any race with positional data.
 - Focused-driver panel: speed, gear, throttle, brake, DRS, loaded on demand.
 - Playback: play/pause; 1×, 2×, 4×, 8×, 16×, 32×; timeline with lap ticks,
   flag bands and pit markers; jump to lap; follow-driver camera; starts at
-  lights out; current time in the URL (`?t=`).
-- Keyboard: space play/pause, ←/→ ±5 s, shift+←/→ ±1 lap, `[`/`]` speed.
+  lights out; current time in the URL (`?t=`). Flag and rain bands show the
+  whole race (as a broadcast would); the focused driver's pit and pass marks
+  appear only once playback reaches them. Phones get one speed button that
+  steps through the speeds, so the timeline stays on one row.
+- Keyboard: space play/pause, ←/→ ±5 s, shift+←/→ ±1 lap, `[`/`]` speed,
+  F follow, `?` a list of these (also behind a button next to the speeds).
+- Race / Sprint switch in the header on weekends where both are baked.
 - Red flags: shaded on the timeline, a "Skip to restart" action while one is
   active. Time stays linear.
 - Spoiler-free replay surfaces (no winners on the index or before playback
-  reaches the end), with a "show results" toggle on the index.
+  reaches the end), with a "show results" toggle on the index. The toggle
+  lasts for the browser tab only, so a reveal doesn't spoil races added
+  later.
 - Entry points: `/replay` index, "Replay" on past races in `Calendar` and on
   `LastRace`, replays in the `/` search palette.
 - "Not processed yet" state for finished races that are not baked yet.
@@ -148,7 +155,8 @@ driver for telemetry.
 ### Accessibility
 
 - Timing tower is a semantic `<table>`, not a live region.
-- "Announce" action reads the current race state on demand.
+- "Read race state" reads the current race state on demand (an icon button
+  on phones, never hidden).
 - Race control messages go to a polite live region only at 1–2×.
 - Timeline is a slider with `aria-valuetext` (e.g. "Lap 34 of 57").
 - Canvas has a label and a text alternative pointing to the tower.

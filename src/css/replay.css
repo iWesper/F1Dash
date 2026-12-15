@@ -25,6 +25,35 @@
 .rp-status { display: flex; align-items: center; gap: var(--sp-3); }
 .rp-lap { font-size: var(--fs-lg); font-weight: 600; line-height: 1; }
 .rp-lap__of { font-size: var(--fs-sm); color: var(--text-faint); }
+.rp-head__kinds .seg__btn { display: inline-flex; align-items: center; text-decoration: none; }
+.rp-head__announce { display: inline-flex; align-items: center; gap: var(--sp-2); }
+
+/* ---- Keyboard shortcuts ------------------------------------ */
+.rp-keys {
+  width: min(400px, calc(100vw - 32px));
+  margin-top: 16vh;
+  padding: 0;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r);
+  background: var(--surface-1);
+  color: var(--text);
+}
+.rp-keys::backdrop { background: color-mix(in srgb, var(--bg) 70%, transparent); }
+.rp-keys__body { display: flex; flex-direction: column; align-items: flex-start; gap: var(--sp-4); padding: var(--sp-5); }
+.rp-keys__title { font-size: var(--fs-md); font-weight: 700; }
+.rp-keys__list { display: flex; flex-direction: column; gap: var(--sp-2); width: 100%; margin: 0; }
+.rp-keys__row { display: grid; grid-template-columns: 7em minmax(0, 1fr); align-items: center; gap: var(--sp-3); }
+.rp-keys__row dt { display: flex; gap: var(--sp-1); }
+.rp-keys__row dd { margin: 0; font-size: var(--fs-sm); color: var(--text-dim); }
+.rp-keys kbd {
+  min-width: 24px;
+  padding: 2px var(--sp-2);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-sm);
+  background: var(--surface-2);
+  font-size: var(--fs-xs);
+  text-align: center;
+}
 
 /* ---- Timeline dock ----------------------------------------- */
 .rp-dock {
@@ -38,12 +67,14 @@
 }
 .rp-timeline {
   display: grid;
-  grid-template-columns: auto auto minmax(0, 1fr) auto auto;
+  grid-template-columns: auto auto auto minmax(0, 1fr) auto auto;
   align-items: center;
   gap: var(--sp-3);
 }
+.rp-timeline__speedstep { display: none; min-width: 44px; justify-content: center; }
+.rp-timeline__keys { width: 30px; color: var(--text-dim); }
 .rp-timeline__readout { font-size: var(--fs-sm); color: var(--text-dim); white-space: nowrap; min-width: 7ch; text-align: right; }
-.rp-timeline__skip { grid-column: 5; }
+.rp-timeline__skip { grid-column: 6; }
 .rp-scrub { position: relative; height: 32px; }
 .rp-scrub__bands { position: absolute; inset: 11px 0; background: var(--surface-3); border-radius: var(--r-sm); }
 .rp-scrub__played { position: absolute; top: 0; bottom: 0; left: 0; background: var(--line-strong); border-radius: var(--r-sm) 0 0 var(--r-sm); }
@@ -279,11 +310,14 @@
   .rp-head { padding: var(--sp-2) var(--gutter); gap: var(--sp-2) var(--sp-3); }
   .rp-head__title { flex: 1 1 100%; }
   .rp-head__name { font-size: var(--fs-md); }
-  .rp-head__announce { display: none; }
+  .rp-head__announce { width: 30px; padding: 0; justify-content: center; }
+  .rp-head__announce-text { display: none; }
 
-  .rp-timeline { grid-template-columns: auto minmax(0, 1fr) auto; row-gap: var(--sp-2); }
-  .rp-timeline__speed { grid-column: 1 / -1; grid-row: 2; justify-self: start; }
-  .rp-timeline__skip { grid-column: 1 / -1; grid-row: 3; justify-self: start; }
+  /* One row: play, a speed button that steps through the speeds, the scrubber, the clock. */
+  .rp-timeline { grid-template-columns: auto auto minmax(0, 1fr) auto; gap: var(--sp-2); }
+  .rp-timeline__speed, .rp-timeline__keys { display: none; }
+  .rp-timeline__speedstep { display: inline-flex; }
+  .rp-timeline__skip { grid-column: 1 / -1; grid-row: 2; justify-self: start; }
 
   .rp--track { height: auto; min-height: 0; }
   .rp-tv { grid-template-columns: minmax(0, 1fr); grid-template-areas: "stage" "tower" "hud"; }

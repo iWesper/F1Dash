@@ -1,6 +1,7 @@
 // Small pieces shared by the replay views: tyre and flag chips, the focused
 // driver's telemetry, race control and weather.
 
+import { useEffect, useRef } from "react";
 import { fmtLap } from "../../replay/model";
 
 const COMPOUND = { SOFT: "S", MEDIUM: "M", HARD: "H", INTERMEDIATE: "I", WET: "W" };
@@ -221,5 +222,55 @@ export function Weather({ w }) {
       Air {w.air.toFixed(0)}° · Track {w.track.toFixed(0)}° · {w.rain ? <span className="rp-weather__rain">Rain</span> : "Dry"} · Wind {w.wind.toFixed(1)} m/s
       {dir}
     </p>
+  );
+}
+
+const KEYS = [
+  [["Space"], "Play or pause"],
+  [["←", "→"], "Back or forward 5 seconds"],
+  [["Shift", "←", "→"], "Back or forward one lap"],
+  [["[", "]"], "Slower or faster"],
+  [["F"], "Follow the focused car"],
+  [["?"], "Show this list"],
+];
+
+/**
+ * The replay's keyboard shortcuts. A <dialog>, so focus trapping and Escape
+ * come from the browser; no open/close motion, like the search palette.
+ */
+export function KeysDialog({ open, onClose }) {
+  const ref = useRef(null);
+  useEffect(() => {
+    const dialog = ref.current;
+    if (open && !dialog.open) dialog.showModal();
+    else if (!open && dialog.open) dialog.close();
+  }, [open]);
+  return (
+    // Clicking the backdrop (the dialog element itself, outside its content) closes it.
+    // eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-noninteractive-element-interactions
+    <dialog ref={ref} className="rp-keys" aria-labelledby="rp-keys-title" onClose={onClose} onClick={(e) => e.target === ref.current && onClose()}>
+      <div className="rp-keys__body">
+        <h2 id="rp-keys-title" className="rp-keys__title">
+          Keyboard shortcuts
+        </h2>
+        <dl className="rp-keys__list">
+          {KEYS.map(([keys, what]) => (
+            <div key={what} className="rp-keys__row">
+              <dt>
+                {keys.map((k) => (
+                  <kbd key={k} className="mono">
+                    {k}
+                  </kbd>
+                ))}
+              </dt>
+              <dd>{what}</dd>
+            </div>
+          ))}
+        </dl>
+        <button type="button" className="btn btn--sm" onClick={onClose}>
+          Close
+        </button>
+      </div>
+    </dialog>
   );
 }
