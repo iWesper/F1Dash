@@ -147,8 +147,9 @@ function Replay({ manifest, positions, season, round, kind }) {
     // Only read on mount; later changes come from the clock itself.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [model]);
-  // The last chosen speed (Number(null) is 0, which useReplayClock maps to the default 8).
-  const replay = useReplayClock(model, initialT, Number(store.get("replay.speed")));
+  // The last chosen speed, read once per session (Number(null) is 0, which useReplayClock maps to the default 8).
+  const savedSpeed = useMemo(() => Number(store.get("replay.speed")), [model]);
+  const replay = useReplayClock(model, initialT, savedSpeed);
   const { clock } = replay;
   const state = useClockState(replay);
 

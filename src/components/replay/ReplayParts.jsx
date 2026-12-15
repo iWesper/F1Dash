@@ -38,10 +38,12 @@ export function FlagChip({ flag }) {
   return <span className={`rp-flag rp-flag--${flag.toLowerCase()}`}>{FLAG_LABEL[flag]}</span>;
 }
 
-/** Lap counter and track status, shown in every view's header. */
-// The lap counter doubles as a lap picker. A native select sits over the
-// visible text so phones get the system picker and assistive tech gets a
-// real control; the visible text is hidden from the accessibility tree.
+/**
+ * Lap counter and track status, shown in every view's header. Given the
+ * model and clock, the counter doubles as a lap picker: a native select sits
+ * over the visible text, so phones get the system picker and assistive tech
+ * a real control (the visible text is hidden from the accessibility tree).
+ */
 export function RaceStatus({ frame, model, clock }) {
   const picker = Boolean(model && clock);
   const counter = (
@@ -297,7 +299,7 @@ export function FocusLine({ row, tele }) {
   return (
     <p className="rp-focusline mono" style={{ "--team": row.colour }}>
       <span className="rp-focusline__code">{row.code}</span>
-      <span>{row.rank ? `P${row.rank}` : "Out"}</span>
+      <span>{row.dns ? "Did not start" : row.rank ? `P${row.rank}` : "Out"}</span>
       {row.rank > 1 && <span>{fmtGap(row)}</span>}
       {!row.retired && tele && (
         <>
