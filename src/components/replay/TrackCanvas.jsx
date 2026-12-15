@@ -342,9 +342,10 @@ export function TrackCanvas({
       const focusN = live.current.focus;
       // Cars that just made an on-track pass get a ring. The window scales
       // with playback speed so the ring stays on screen about 1.5 s at 4×+.
+      // The preview leaves them out: on the opening laps they'd ring half the pack.
       const passWindow = Math.max(6, replay.clock.speed * 1.5);
       const passing = new Set();
-      for (let i = lastIndexAtOrBefore(model.overtakes, t); i >= 0 && model.overtakes[i].t > t - passWindow; i--) passing.add(model.overtakes[i].driver);
+      for (let i = preview ? -1 : lastIndexAtOrBefore(model.overtakes, t); i >= 0 && model.overtakes[i].t > t - passWindow; i--) passing.add(model.overtakes[i].driver);
       const cars = [];
       for (const d of manifest.drivers) {
         if (offMap(manifest, d.number, t)) continue;
