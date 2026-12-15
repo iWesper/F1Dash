@@ -350,7 +350,12 @@ function Replay({ manifest, positions, season, round, kind }) {
             type="button"
             className="btn btn--sm rp-head__announce"
             aria-label="Read race state"
-            onClick={() => setAnnounce(describe(frame, focusRow, frame.flag === "GREEN" ? "green flag" : FLAG_LABEL[frame.flag].toLowerCase()))}
+            onClick={() => {
+              const text = describe(frame, focusRow, frame.flag === "GREEN" ? "green flag" : FLAG_LABEL[frame.flag].toLowerCase());
+              // Clear then set, so pressing again re-announces the same text.
+              setAnnounce("");
+              requestAnimationFrame(() => setAnnounce(text));
+            }}
           >
             <FaVolumeHigh aria-hidden="true" />
             <span className="rp-head__announce-text">Read race state</span>
@@ -376,9 +381,17 @@ function Replay({ manifest, positions, season, round, kind }) {
   );
 }
 
-function Message({ children }) {
+/** Names the replay in the page heading; falls back when the URL has no valid season or round. */
+function replayHeading(season, round, kind) {
+  if (!Number.isInteger(season) || !Number.isInteger(round)) return "Race replay";
+  return `${season} round ${round} ${kind === "sprint" ? "sprint replay" : "replay"}`;
+}
+
+/** Shell for the states without a replay. The visually hidden h1 gives the page a heading and a focus target. */
+function Message({ season, round, kind, children }) {
   return (
     <main className="page" id="main">
+      <h1 className="visually-hidden">{replayHeading(season, round, kind)}</h1>
       <section className="panel state-panel">{children}</section>
     </main>
   );
@@ -418,8 +431,8 @@ function NoReplay({ season, round, kind }) {
     body = `The ${season} ${race.raceName} hasn't been processed. Missing races are retried every day, so check back tomorrow.`;
   }
   return (
-    <Message>
-      <State kind="empty" title={title} action={action}>
+    <Message season={season} round={round} kind={kind}>
+      <State kind="empty" level={2} title={title} action={action}>
         {body}
       </State>
     </Message>
@@ -450,8 +463,8 @@ export default function ReplayPage() {
 
   if (!valid) {
     return (
-      <Message>
-        <State kind="empty" title="No such replay" action={{ label: "Season calendar", to: "/calendar" }}>
+      <Message season={season} round={round} kind={kind}>
+        <State kind="empty" level={2} title="No such replay" action={{ label: "Season calendar", to: "/calendar" }}>
           Replay links look like /replay/2024/12, or /replay/2024/6/sprint for a sprint.
         </State>
       </Message>
@@ -459,8 +472,8 @@ export default function ReplayPage() {
   }
   if (!supported) {
     return (
-      <Message>
-        <State kind="empty" title="No replay for this season" action={{ label: "Season calendar", to: "/calendar" }}>
+      <Message season={season} round={round} kind={kind}>
+        <State kind="empty" level={2} title="No replay for this season" action={{ label: "Season calendar", to: "/calendar" }}>
           Car positions are only published from the 2023 season onwards.
         </State>
       </Message>
@@ -470,16 +483,18 @@ export default function ReplayPage() {
   if (error instanceof NotFoundError) return <NoReplay season={season} round={round} kind={kind} />;
   if (error) {
     return (
-      <Message>
-        <QueryError what="Replay" error={error} onRetry={() => (manifestQuery.error ? manifestQuery.refetch() : positionsQuery.refetch())} />
+      <Message season={season} round={round} kind={kind}>
+        <QueryError what="Replay" level={2} error={error} onRetry={() => (manifestQuery.error ? manifestQuery.refetch() : positionsQuery.refetch())} />
       </Message>
     );
   }
   if (manifestQuery.data && !positionsQuery.data) return <ReplayLoading manifest={manifestQuery.data} kind={kind} />;
   if (!manifestQuery.data) {
     return (
-      <Message>
-        <State kind="loading">Loading replay…</State>
+      <Message season={season} round={round} kind={kind}>
+        <State kind="loading" level={2}>
+          Loading replay…
+        </State>
       </Message>
     );
   }

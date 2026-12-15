@@ -259,11 +259,11 @@ function Calendar() {
         </ul>
       ) : schedule.isError ? (
         <section className="panel state-panel">
-          <QueryError what="The calendar" error={schedule.error} onRetry={schedule.refetch} />
+          <QueryError what="The calendar" error={schedule.error} onRetry={schedule.refetch} level={2} />
         </section>
       ) : races.length === 0 ? (
         <section className="panel state-panel">
-          <State kind="empty" title="No calendar yet">
+          <State kind="empty" title="No calendar yet" level={2}>
             The schedule for {year} hasn't been published.
           </State>
         </section>
@@ -304,7 +304,7 @@ function Calendar() {
             <ul className="cal-list">{upcoming.map(card)}</ul>
           ) : (
             <section className="panel state-panel">
-              <State kind="empty" icon={FaTrophy} title="That's a wrap">
+              <State kind="empty" icon={FaTrophy} title="That's a wrap" level={2}>
                 Every round of {year} has been run. See you next season.
               </State>
             </section>

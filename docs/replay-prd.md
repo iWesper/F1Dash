@@ -197,7 +197,10 @@ driver for telemetry.
   use the system highlight and the focused driver gets an outline. Map
   labels are drawn above every car, with a halo.
 - "Read race state" reads the current race state on demand (an icon button
-  on phones, never hidden).
+  on phones, never hidden); pressing it again repeats the announcement.
+- Every replay page has an `<h1>`, including the "no replay" and error
+  states. Text meets 4.5:1 contrast, including previous-lap sector times
+  and retired drivers.
 - Race control messages go to a polite live region only at 1–2×.
 - Timeline is a slider with `aria-valuetext` (e.g. "Lap 34 of 57").
 - Canvas has a label and a text alternative pointing to the tower.

@@ -185,7 +185,8 @@
 .rp-flag--chequered { background: var(--text); border-color: var(--text); color: var(--bg); }
 .rp-purple { color: var(--purple); }
 .rp-green { color: var(--green); }
-.rp-stale { opacity: 0.45; }
+/* Previous-lap sector times: faint text, and the two-class selectors beat the purple/green colour classes. */
+.rp-stale, .rp-stale.rp-purple, .rp-stale.rp-green { color: var(--text-faint); }
 .rp-sectors { display: inline-flex; gap: 2px; vertical-align: middle; }
 .rp-sectors__bar { width: 10px; height: 4px; border-radius: 1px; background: var(--surface-3); }
 .rp-sectors__bar.is-set { background: var(--text-faint); }
@@ -398,8 +399,10 @@
 .rp-strat__row { display: grid; grid-template-columns: var(--rp-strat-code) minmax(0, 1fr); align-items: center; min-height: 0.875rem; }
 .rp-strat__code { background: none; border: none; padding: 0 0 0 var(--sp-2); box-shadow: inset 3px 0 0 var(--team); color: var(--text-dim); font: inherit; font-weight: 700; text-align: left; cursor: pointer; height: 100%; }
 .rp-strat__code:focus-visible { outline: 2px solid var(--text); outline-offset: 1px; border-radius: var(--r-sm); }
+/* Retired: dim the lane only, so the code keeps readable contrast. Declared before the focus rule, which wins on colour. */
+.rp-strat__row.is-out .rp-strat__code { color: var(--text-faint); }
+.rp-strat__row.is-out .rp-strat__lane { opacity: 0.45; }
 .rp-strat__row.is-focus .rp-strat__code { color: var(--text); background: var(--surface-3); }
-.rp-strat__row.is-out { opacity: 0.45; }
 .rp-strat__lane { position: relative; height: 8px; background: var(--surface-2); border-radius: 1px; }
 .rp-strat__stint { position: absolute; top: 0; bottom: 0; border-radius: 1px; background: var(--text-faint); }
 .rp-strat__stint--soft { background: var(--tyre-soft); }

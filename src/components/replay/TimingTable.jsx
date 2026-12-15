@@ -59,12 +59,12 @@ export function TimingTable({ frame, focus, onFocus, density = "tower", classNam
           )}
           {cols.has("gap") && (
             <th scope="col" className="label num">
-              Gap
+              <abbr title="Gap to the leader">Gap</abbr>
             </th>
           )}
           {cols.has("interval") && (
             <th scope="col" className="label num rp-col-int">
-              Int
+              <abbr title="Interval to the car ahead">Int</abbr>
             </th>
           )}
           {[1, 2, 3].map(
@@ -151,9 +151,7 @@ export function TimingTable({ frame, focus, onFocus, density = "tower", classNam
                   <SectorStrip sectors={r.sectors} />
                 </td>
               )}
-              {cols.has("tyre") && (
-                <td>{!r.dns && <Tyre compound={r.compound} age={r.tyreAge} />}</td>
-              )}
+              {cols.has("tyre") && <td>{!r.dns && <Tyre compound={r.compound} age={r.tyreAge} />}</td>}
               {cols.has("pits") && <td className="mono num rp-table__faint rp-col-pits">{r.pits}</td>}
             </tr>
           );

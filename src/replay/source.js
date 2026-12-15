@@ -5,8 +5,10 @@
 import { getJson, HttpError, NotFoundError } from "../api/http";
 import { sessionBase } from "./data-root";
 
+// A host with a single-page-app fallback answers a missing file with HTML, which reads as "not baked" too.
 const notBaked = (error) => {
-  if (error instanceof HttpError && error.status === 404) throw new NotFoundError("This race hasn't been processed for replay.");
+  if ((error instanceof HttpError && error.status === 404) || error instanceof SyntaxError)
+    throw new NotFoundError("This race hasn't been processed for replay.");
   throw error;
 };
 

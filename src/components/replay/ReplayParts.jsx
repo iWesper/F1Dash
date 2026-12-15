@@ -18,7 +18,7 @@ export function Tyre({ compound, age }) {
       {age != null && (
         <span className="rp-tyre__age mono">
           {age}
-          <span className="visually-hidden"> laps old</span>
+          <span className="visually-hidden">{age === 1 ? " lap old" : " laps old"}</span>
         </span>
       )}
     </span>

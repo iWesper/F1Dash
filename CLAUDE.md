@@ -58,7 +58,9 @@ This is the single most common source of mistakes here.
   `State` / `QueryError` / `Skeleton` in `src/components/State.jsx`. A missing
   API key surfaces as `MissingKeyError` and renders "not configured" rather
   than an error. Keep this when adding data-fetching UI — the external APIs go
-  down and must not blank the page.
+  down and must not blank the page. A state's title is an `<h3>` (it sits
+  under a panel's `<h2>`); a state that is a page's main content passes
+  `level={2}`.
 - **Data fetching goes through TanStack Query.** Fetchers live in `src/api/`
   (`f1.js` for Jolpica, `media.js` for weather/news/YouTube/Wikipedia) on top
   of the `getJson` fetch wrapper in `api/http.js` (no axios). Shared retry

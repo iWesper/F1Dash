@@ -76,7 +76,13 @@ const HeaderNav = ({ onSearch }) => {
 
         <span className="nav__spacer" />
 
-        <button type="button" className="nav__search" onClick={onSearch} aria-keyshortcuts="/">
+        <button
+          type="button"
+          className="nav__search"
+          onClick={onSearch}
+          aria-keyshortcuts="/"
+          aria-label="Search"
+        >
           <FaMagnifyingGlass aria-hidden="true" />
           <span className="nav__search-text">Search</span>
           <kbd aria-hidden="true">/</kbd>
