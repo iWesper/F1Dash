@@ -1,6 +1,7 @@
 {
   "short_name": "F1 Dash",
   "name": "F1 Dash",
+  "description": "F1 Dash: the next race, live standings, and every Grand Prix since 2023 replayed with timing, telemetry and 3D tracks.",
   "icons": [
     { "src": "icon.svg", "type": "image/svg+xml", "sizes": "any" },
     { "src": "icon-192.png", "type": "image/png", "sizes": "192x192" },

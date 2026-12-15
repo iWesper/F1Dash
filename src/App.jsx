@@ -17,6 +17,7 @@ import HeaderNav from "./components/HeaderNav";
 import ErrorBoundary from "./components/ErrorBoundary";
 import { PrefsProvider } from "./components/Prefs";
 import Search from "./components/Search";
+import Footer from "./components/Footer";
 import { State } from "./components/State";
 import { retryDelay, shouldRetry } from "./api/http";
 import { DUR, EASE_OUT, loadMotionFeatures } from "./motion";
@@ -47,6 +48,9 @@ const queryClient = new QueryClient({
     },
   },
 });
+
+// Replay session pages are full-height players, so the footer stays off them.
+const REPLAY_SESSION = /^\/replay\/[^/]+\/[^/]+/;
 
 const PageLoader = () => (
   <main className="page" id="main">
@@ -89,6 +93,7 @@ function Toast({ alert, onDismiss }) {
 /** Layout route: everything that persists across pages. */
 function Shell() {
   const { pathname } = useLocation();
+  const onReplaySession = REPLAY_SESSION.test(pathname);
   const [alert, setAlertState] = useState({ visible: false, message: "", color: "", id: 0 });
 
   // Each call gets a new id so back-to-back toasts restart the timer.
@@ -168,6 +173,7 @@ function Shell() {
             <Outlet context={{ setAlert }} />
           </Suspense>
         </ErrorBoundary>
+        {!onReplaySession && <Footer />}
       </div>
       {/* New page starts at the top; back/forward restores the old position. */}
       <ScrollRestoration />

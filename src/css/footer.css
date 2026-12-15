@@ -1,0 +1,16 @@
+/* ---- Footer ------------------------------------------------ */
+/* Same width and side padding as .page (styles.css), so the footer lines up with the content. */
+.footer {
+  width: 100%;
+  max-width: var(--page-max);
+  margin: 0 auto;
+  padding: var(--sp-5) var(--gutter) var(--sp-6);
+  border-top: 1px solid var(--line);
+  font-size: var(--fs-xs);
+  color: var(--text-dim);
+  line-height: 1.6;
+}
+.footer p { margin: 0; }
+.footer p + p { margin-top: var(--sp-2); }
+.footer a { color: var(--text-dim); text-decoration: underline; }
+.footer a:hover { color: var(--text); }
