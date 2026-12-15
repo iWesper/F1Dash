@@ -39,14 +39,47 @@ export function FlagChip({ flag }) {
 }
 
 /** Lap counter and track status, shown in every view's header. */
-export function RaceStatus({ frame }) {
+// The lap counter doubles as a lap picker. A native select sits over the
+// visible text so phones get the system picker and assistive tech gets a
+// real control; the visible text is hidden from the accessibility tree.
+export function RaceStatus({ frame, model, clock }) {
+  const picker = Boolean(model && clock);
+  const counter = (
+    <span className="rp-lap mono" aria-hidden={picker || undefined}>
+      <span className="visually-hidden">Lap </span>
+      {frame.lap}
+      <span className="rp-lap__of">/{frame.totalLaps}</span>
+    </span>
+  );
   return (
     <div className="rp-status">
-      <span className="rp-lap mono">
-        <span className="visually-hidden">Lap </span>
-        {frame.lap}
-        <span className="rp-lap__of">/{frame.totalLaps}</span>
-      </span>
+      {picker ? (
+        <span className="rp-lap-pick">
+          {counter}
+          <select
+            className="rp-lap-pick__select"
+            aria-label="Jump to lap"
+            value={frame.lap}
+            onChange={(e) => {
+              const tick = model.lapTicks.find((l) => l.lap === Number(e.target.value));
+              if (tick) clock.seek(tick.t);
+            }}
+          >
+            <option value="0" disabled>
+              Before the start
+            </option>
+            {model.lapTicks
+              .filter((l) => l.lap >= 1)
+              .map((l) => (
+                <option key={l.lap} value={l.lap}>
+                  {`Lap ${l.lap}`}
+                </option>
+              ))}
+          </select>
+        </span>
+      ) : (
+        counter
+      )}
       <FlagChip flag={frame.flag} />
     </div>
   );

@@ -287,7 +287,7 @@ function Replay({ manifest, positions, season, round, kind }) {
     <main className={`rp rp--${view}`} id="main">
       <header className="rp-head">
         <ReplayTitle session={s} kind={kind} />
-        <RaceStatus frame={frame} />
+        <RaceStatus frame={frame} model={model} clock={clock} />
         <div className="rp-head__tools">
           {weekend[otherKind] && (
             <nav className="seg seg--sm rp-head__kinds" aria-label="Session">

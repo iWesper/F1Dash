@@ -25,6 +25,11 @@
 .rp-status { display: flex; align-items: center; gap: var(--sp-3); }
 .rp-lap { font-size: var(--fs-lg); font-weight: 600; line-height: 1; }
 .rp-lap__of { font-size: var(--fs-sm); color: var(--text-faint); }
+/* Lap picker: a transparent select covers the counter; hover underlines it, focus rings the wrapper. */
+.rp-lap-pick { position: relative; display: inline-block; border-radius: var(--r-sm); }
+.rp-lap-pick__select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.rp-lap-pick:hover .rp-lap { text-decoration: underline dotted; text-underline-offset: 0.2em; }
+.rp-lap-pick:has(.rp-lap-pick__select:focus-visible) { outline: 2px solid var(--text); outline-offset: 2px; }
 .rp-head__kinds .seg__btn { display: inline-flex; align-items: center; text-decoration: none; }
 .rp-head__announce { display: inline-flex; align-items: center; gap: var(--sp-2); }
 
