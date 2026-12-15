@@ -4,6 +4,12 @@
 @container (max-width: 599px) {
   .rt__stage { aspect-ratio: 1 / 1; }
 }
+/* On desktop the stage is the row's elastic part: it takes whatever height
+   the lead panel beside it needs, so neither panel is left with a gap. */
+@media (min-width: 1101px) {
+  .circuit > .rt { flex: 1; display: flex; flex-direction: column; }
+  .circuit > .rt > .rt__stage { flex: 1; aspect-ratio: auto; min-height: 260px; }
+}
 .rt__stage-hit { position: absolute; inset: 0; cursor: pointer; display: grid; place-items: center; }
 .rt__outline { width: 80%; height: 80%; }
 .rt__outline polygon { fill: none; stroke: var(--surface-3); stroke-width: 6px; stroke-linejoin: round; }

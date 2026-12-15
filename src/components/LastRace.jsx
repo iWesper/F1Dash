@@ -46,14 +46,15 @@ export default function LastRace({ lead = false }) {
             </p>
           )}
         </div>
-        {replay && (
+        {/* As the lead, the stage beside it already plays this race with a watch button. */}
+        {replay && !lead && (
           <Link
-            className={`btn ${lead ? "" : "btn--sm"}`}
+            className="btn btn--sm"
             to={replayPath(replay)}
             viewTransition
             aria-label={`Replay the ${data.race.raceName}`}
           >
-            <FaPlay aria-hidden="true" /> {lead ? "Watch the replay" : "Replay"}
+            <FaPlay aria-hidden="true" /> Replay
           </Link>
         )}
         {replaySoon && <span className="panel__note">Replay within a day</span>}

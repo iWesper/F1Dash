@@ -100,7 +100,8 @@ This is the single most common source of mistakes here.
   `ReplayTeaser` of the latest race there, or the street map when there's
   no replay. The rail holds `LastRace` or a compact next race, then
   `LatestReplays`. Small panels sit at their natural height, and nothing
-  scrolls inside a panel. On desktop the standings show as many drivers as
+  scrolls inside a panel. On desktop the stage's picture stretches to the
+  lead's height, and the standings show as many drivers as
   fit beside the rail (`fitTo`, measured from the rail so there's no
   layout loop), never fewer than 10. `StandingsBox` (timing tower + `TitleFight`
   chart) and `Paddock` (news/videos) complete it; `Footer` is one line
