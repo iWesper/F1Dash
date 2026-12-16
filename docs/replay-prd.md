@@ -71,7 +71,7 @@ video, for any race with positional data.
 - "Not processed yet" state for finished races that are not baked yet. The
   season calendar tells it apart from a weekend without a sprint, a round
   that doesn't exist, a race still to come, and a race whose processing
-  failed (retried daily).
+  failed (retried for two weeks).
 
 ### Out (v1)
 
@@ -211,7 +211,7 @@ driver for telemetry.
    `f1dash.vercel.app`, domain added to Firebase Auth authorized domains,
    README / `CLAUDE.md` / manifest updated.
 2. **Data pipeline:** format module, bake script, Vitest (scoped to bake and
-   decode), GitHub Action (daily 06:00 UTC + manual dispatch), backfill of
+   decode), GitHub Action (the Monday after each race weekend, a Tuesday catch-up, and manual dispatch), backfill of
    2023 onward into `f1dash-data`.
 3. **Replay engine and page:** layout prototype first, then worker decoder,
    playback clock, canvas, tower, timeline, controls, URL state. The three
