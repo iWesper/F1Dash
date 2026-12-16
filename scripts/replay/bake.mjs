@@ -27,7 +27,7 @@ import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { gzipSync } from "node:zlib";
 import { FORMAT_VERSION, INDEX_PATH, sessionDir } from "../../src/replay/format.js";
-import { bakeSession } from "./bake-session.js";
+import { bakeSession, IncompleteDataError } from "./bake-session.js";
 import { createClient, fetchSchedule } from "./sources.js";
 
 const FIRST_SEASON = 2023;
@@ -210,6 +210,7 @@ const main = async () => {
   }
 
   const failures = [];
+  const incomplete = [];
   let baked = 0;
   for (const { id, session, race } of queue) {
     if (baked >= maxBakes) {
@@ -228,13 +229,23 @@ const main = async () => {
       baked++;
       log(`  done in ${Math.round((Date.now() - started) / 1000)} s, ${(bytes / 1e6).toFixed(2)} MB`);
     } catch (error) {
-      failures.push(label);
-      log(`  FAILED: ${error.stack ?? error.message}`);
+      if (error instanceof IncompleteDataError) {
+        incomplete.push(`${label}: ${error.message}`);
+        log(`  SKIPPED: ${error.message} (OpenF1's data is incomplete; retried next run)`);
+      } else {
+        failures.push(label);
+        log(`  FAILED: ${error.stack ?? error.message}`);
+      }
     }
   }
 
   const total = await writeIndex(args.out);
   log(`index: ${total} session(s); ${baked} baked this run; ${client.stats().requests} requests`);
+  if (incomplete.length) {
+    log(`incomplete data, skipped:\n  ${incomplete.join("\n  ")}`);
+    // Shows as a warning on the workflow run without failing it.
+    if (process.env.GITHUB_ACTIONS) for (const line of incomplete) log(`::warning::Replay skipped, ${line}`);
+  }
   if (failures.length) {
     log(`failed:\n  ${failures.join("\n  ")}`);
     return 1;

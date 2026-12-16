@@ -44,6 +44,15 @@ const FIT_SCALE_RANGE = [0.07, 0.13];
 const round3 = (v) => (v == null || !Number.isFinite(v) ? null : Math.round(v * 1000) / 1000);
 const relS = (iso, t0Ms) => (toMs(iso) - t0Ms) / 1000;
 
+/**
+ * OpenF1 has too little data for this session to replay (no laps, no start,
+ * or no usable positions). Not a bake bug: the session is retried on the
+ * next run in case OpenF1 fills the gap, but it doesn't fail the run.
+ */
+export class IncompleteDataError extends Error {
+  name = "IncompleteDataError";
+}
+
 /** Raw samples for one driver as parallel arrays, sorted by time. */
 const toSeries = (rows, t0Ms, pick) => {
   const sorted = rows
@@ -190,12 +199,12 @@ export const bakeSession = async (
     get("session_result"),
     get("overtakes"), // missing for some sessions: then empty
   ]);
-  if (!laps.length) throw new Error("No lap data");
+  if (!laps.length) throw new IncompleteDataError("No lap data");
 
   // Clock: start a few minutes before lights out to include the formation
   // lap, and stop shortly after the last car takes the flag.
   const lightsOutMs = findLightsOut(raceControl, laps);
-  if (!lightsOutMs) throw new Error("No race start found");
+  if (!lightsOutMs) throw new IncompleteDataError("No race start found");
   const scheduledMs = toMs(session.date_start);
   let t0Ms = Math.max(Math.min(scheduledMs, lightsOutMs - 240e3) - 60e3, lightsOutMs - 1800e3);
   t0Ms = Math.floor(t0Ms / 1000) * 1000;
@@ -221,11 +230,11 @@ export const bakeSession = async (
     });
     if (inWindow.length) locationBy.set(n, toSeries(inWindow, t0Ms));
   }
-  if (!locationBy.size) throw new Error("No location data");
+  if (!locationBy.size) throw new IncompleteDataError("No location data");
 
   // Track outline from a clean lap, then fit it north-up onto the map layout.
   const reference = pickReferenceLap(lapTable, locationBy);
-  if (!reference) throw new Error("No clean reference lap");
+  if (!reference) throw new IncompleteDataError("No clean reference lap");
   const circuit = findCircuit(geojson, race.Circuit);
   let fit = null;
   if (circuit) {
