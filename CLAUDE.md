@@ -153,7 +153,7 @@ CC BY-NC-SA 4.0) is far too slow and heavy to call from the browser
   `v1/index.json`. Uses only Node built-ins (no `npm ci` in CI). A session
   OpenF1 has too little data for throws `IncompleteDataError`: it's skipped
   with a warning and retried next run, without failing the job (2026
-  Monaco: positions stop an hour in). `--cache`
+  Monaco: OpenF1 has car positions only for laps 1–5). `--cache`
   stores API responses on disk for local iteration.
 - `scripts/replay/bake-session.js` — one session: resample every car onto a
   4 Hz clock, fit the track north-up against `f1-circuits.geojson`
