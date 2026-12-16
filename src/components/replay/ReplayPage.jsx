@@ -416,7 +416,7 @@ function NoReplay({ season, round, kind }) {
   const race = races?.find((r) => Number(r.round) === round);
   const calendar = { label: "Season calendar", to: "/calendar" };
   let title = "Replay not ready yet";
-  let body = "Replays are processed once a day, usually within 24 hours of the chequered flag.";
+  let body = "Replays are processed on the Monday after each race weekend.";
   let action = { label: "All replays", to: `/replay?season=${season}` };
   if (races && !race) {
     title = `No round ${round} in ${season}`;
@@ -427,12 +427,12 @@ function NoReplay({ season, round, kind }) {
     action = { label: "Replay the race", to: replayPath({ season, round, kind: "race" }) };
   } else if (race && raceStart(race) > new Date()) {
     title = "This race hasn't happened yet";
-    body = `The replay appears within a day of the ${race.raceName}.`;
+    body = `The replay appears on the Monday after the ${race.raceName}.`;
     action = calendar;
-  } else if (race && Date.now() - raceStart(race) > 2 * 86400e3) {
-    // Well past the usual delay: processing failed, and the daily run retries it.
+  } else if (race && Date.now() - raceStart(race) > 3 * 86400e3) {
+    // Past Monday's run and Tuesday's catch-up: OpenF1's data was missing or incomplete.
     title = "Replay not available";
-    body = `The ${season} ${race.raceName} hasn't been processed. Missing races are retried every day, so check back tomorrow.`;
+    body = `The ${season} ${race.raceName} hasn't been processed, usually because OpenF1's data for it is incomplete. Missing races are retried for two weeks.`;
   }
   return (
     <Message season={season} round={round} kind={kind}>

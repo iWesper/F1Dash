@@ -30,7 +30,7 @@ export default function LastRace({ lead = false }) {
     data &&
     replays.isSuccess &&
     !replay &&
-    raceStart(data.race) > new Date(Date.now() - 48 * 3600000);
+    raceStart(data.race) > new Date(Date.now() - 72 * 3600000);
 
   return (
     <section className={`panel ${lead ? "panel--lead" : ""}`} aria-labelledby="lastrace-title">
@@ -57,7 +57,7 @@ export default function LastRace({ lead = false }) {
             <FaPlay aria-hidden="true" /> Replay
           </Link>
         )}
-        {replaySoon && <span className="panel__note">Replay within a day</span>}
+        {replaySoon && <span className="panel__note">Replay on Monday</span>}
       </header>
 
       {isPending ? (

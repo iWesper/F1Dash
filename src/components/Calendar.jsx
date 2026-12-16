@@ -153,7 +153,7 @@ function RaceCard({
             )}
           </div>
         )}
-        {replayPending && <span className="race-card__replay-note">Replay within a day</span>}
+        {replayPending && <span className="race-card__replay-note">Replay on Monday</span>}
         {!isPast && (
           <button
             type="button"
@@ -196,7 +196,7 @@ function Calendar() {
       !race &&
       !sprint &&
       isPast(r) &&
-      raceStart(r) > new Date(now.getTime() - 48 * 3600000)
+      raceStart(r) > new Date(now.getTime() - 72 * 3600000)
     );
   };
   const upcoming = races.filter((r) => !isPast(r));

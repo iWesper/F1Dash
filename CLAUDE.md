@@ -150,7 +150,10 @@ CC BY-NC-SA 4.0) is far too slow and heavy to call from the browser
 
 - `scripts/replay/bake.mjs` — CLI. Finds finished races/sprints, maps them
   to Jolpica rounds by date, skips ones already baked, writes files, rebuilds
-  `v1/index.json`. Uses only Node built-ins (no `npm ci` in CI). `--cache`
+  `v1/index.json`. Uses only Node built-ins (no `npm ci` in CI). A session
+  OpenF1 has too little data for throws `IncompleteDataError`: it's skipped
+  with a warning and retried next run, without failing the job (2026
+  Monaco: OpenF1 has car positions only for laps 1–5). `--cache`
   stores API responses on disk for local iteration.
 - `scripts/replay/bake-session.js` — one session: resample every car onto a
   4 Hz clock, fit the track north-up against `f1-circuits.geojson`
@@ -230,9 +233,13 @@ CC BY-NC-SA 4.0) is far too slow and heavy to call from the browser
   `derive.js`: the leader is the official P1, the clock stops from a red flag
   until the field passes where it parked, and finishers freeze at their
   official gap.
-- `.github/workflows/bake-replays.yml` — daily at 06:17 UTC plus manual
-  dispatch for backfill; pushes to the public data repo (Pages) with the
-  `DATA_REPO_TOKEN` secret.
+- `.github/workflows/bake-replays.yml` — Mondays and Tuesdays at 06:17 UTC,
+  March to December, plus manual dispatch for backfill. Scheduled runs
+  start with a cheap `check` job (`--recent 14 --baked-index <live index>
+  --dry-run`) and only check out the data repo and bake when a session
+  from the last 14 days is missing. Pushes to the public data repo (Pages)
+  with the `DATA_REPO_TOKEN` secret. The UI promises replays "on Monday"
+  and treats a race 3+ days old without one as unavailable.
 
 ## Performance / bundle discipline
 

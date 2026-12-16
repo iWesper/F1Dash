@@ -59,13 +59,13 @@ Replays are baked ahead of time, not fetched live. [OpenF1](https://openf1.org) 
 
 ```mermaid
 flowchart LR
-    A[OpenF1 API] -->|daily GitHub Action<br/>scripts/replay/bake.mjs| B[Compact binary files]
+    A[OpenF1 API] -->|weekly GitHub Action<br/>scripts/replay/bake.mjs| B[Compact binary files]
     B -->|published to| C[Static data host<br/>GitHub Pages]
     C -->|fetch| D[Browser]
     D -->|decode in a Web Worker| E[Canvas playback]
 ```
 
-1. A scheduled GitHub Action runs `scripts/replay/bake.mjs` every day. It finds finished races and sprints, skips the ones already baked, and resamples every car onto a 4 Hz clock.
+1. A GitHub Action runs `scripts/replay/bake.mjs` on the Monday after each race weekend (with a Tuesday catch-up), March to December. A quick check against the published index comes first, so a run with nothing new ends in seconds. It bakes the finished races and sprints that are missing and resamples every car onto a 4 Hz clock.
 2. It fits the track outline to the circuit layout, finds the pit lane, DRS zones and elevation, and computes gaps and timing.
 3. The result is written as gzip-compressed binary files (format in `src/replay/format.js`) and pushed to a static data repository served by GitHub Pages.
 4. The browser downloads them, decodes them in a Web Worker and draws on canvas.

@@ -13,6 +13,11 @@
 //   --cache DIR        cache API responses on disk (local development)
 //   --no-telemetry     skip per-driver telemetry files
 //   --dry-run          list what would be baked and exit
+//   --recent DAYS      only sessions that ended in the last DAYS days
+//                      (seasons default to the years that window touches)
+//   --baked-index URL  also treat the sessions listed in this index.json
+//                      (a URL or file) as baked, so a check needs no data checkout
+//   --pending-file F   write the number of sessions to bake to F
 //   --index-only       only rebuild index.json (and the data root's README)
 //
 // A session is baked once it ended more than an hour ago (OpenF1 treats data
@@ -27,7 +32,7 @@ import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { gzipSync } from "node:zlib";
 import { FORMAT_VERSION, INDEX_PATH, sessionDir } from "../../src/replay/format.js";
-import { bakeSession } from "./bake-session.js";
+import { bakeSession, IncompleteDataError } from "./bake-session.js";
 import { createClient, fetchSchedule } from "./sources.js";
 
 const FIRST_SEASON = 2023;
@@ -51,6 +56,9 @@ const { values: args } = parseArgs({
     "no-telemetry": { type: "boolean", default: false },
     "dry-run": { type: "boolean", default: false },
     "index-only": { type: "boolean", default: false },
+    recent: { type: "string" },
+    "baked-index": { type: "string" },
+    "pending-file": { type: "string" },
   },
 });
 
@@ -60,9 +68,11 @@ if (!args.out) {
 }
 
 const thisYear = new Date().getUTCFullYear();
+const recentMs = args.recent ? Number(args.recent) * 86400e3 : null;
+const firstYear = recentMs ? new Date(Date.now() - recentMs).getUTCFullYear() : FIRST_SEASON;
 const seasons = args.season
   ? args.season.split(",").map(Number)
-  : Array.from({ length: thisYear - FIRST_SEASON + 1 }, (_, i) => FIRST_SEASON + i);
+  : Array.from({ length: thisYear - firstYear + 1 }, (_, i) => firstYear + i);
 const maxBakes = args.max ? Number(args.max) : Infinity;
 
 const kindOf = (session) => {
@@ -179,6 +189,14 @@ const main = async () => {
   const geojson = JSON.parse(await readFile(GEOJSON, "utf8"));
   const now = Date.now();
 
+  // Sessions already published, from an index elsewhere (the live data host).
+  const bakedElsewhere = new Set();
+  if (args["baked-index"]) {
+    const src = args["baked-index"];
+    const index = /^https?:/.test(src) ? await (await fetch(src)).json() : JSON.parse(await readFile(src, "utf8"));
+    for (const s of index.sessions ?? []) bakedElsewhere.add(sessionDir(s));
+  }
+
   const queue = [];
   for (const season of seasons) {
     const [sessions, schedule] = await Promise.all([
@@ -190,6 +208,7 @@ const main = async () => {
       if (!kind || session.is_cancelled) continue;
       if (args.kind && args.kind !== kind) continue;
       if (Date.parse(session.date_end) + SETTLE_MS > now) continue;
+      if (recentMs && Date.parse(session.date_end) < now - recentMs) continue;
       const race = matchRace(schedule, session);
       if (!race) {
         log(`skip ${season} ${session.circuit_short_name} ${kind}: no matching round`);
@@ -197,19 +216,22 @@ const main = async () => {
       }
       if (args.round && Number(args.round) !== Number(race.round)) continue;
       const id = { season, round: Number(race.round), kind };
-      const exists = existsSync(path.join(args.out, sessionDir(id), "manifest.json"));
+      const exists =
+        bakedElsewhere.has(sessionDir(id)) || existsSync(path.join(args.out, sessionDir(id), "manifest.json"));
       if (exists && !args.force) continue;
       queue.push({ id, session, race });
     }
   }
 
   log(`${queue.length} session(s) to bake`);
+  if (args["pending-file"]) await writeFile(args["pending-file"], String(queue.length));
   if (args["dry-run"]) {
     for (const { id, race } of queue) log(`  ${id.season} R${id.round} ${id.kind} ${race.raceName}`);
     return 0;
   }
 
   const failures = [];
+  const incomplete = [];
   let baked = 0;
   for (const { id, session, race } of queue) {
     if (baked >= maxBakes) {
@@ -228,13 +250,23 @@ const main = async () => {
       baked++;
       log(`  done in ${Math.round((Date.now() - started) / 1000)} s, ${(bytes / 1e6).toFixed(2)} MB`);
     } catch (error) {
-      failures.push(label);
-      log(`  FAILED: ${error.stack ?? error.message}`);
+      if (error instanceof IncompleteDataError) {
+        incomplete.push(`${label}: ${error.message}`);
+        log(`  SKIPPED: ${error.message} (OpenF1's data is incomplete; retried next run)`);
+      } else {
+        failures.push(label);
+        log(`  FAILED: ${error.stack ?? error.message}`);
+      }
     }
   }
 
   const total = await writeIndex(args.out);
   log(`index: ${total} session(s); ${baked} baked this run; ${client.stats().requests} requests`);
+  if (incomplete.length) {
+    log(`incomplete data, skipped:\n  ${incomplete.join("\n  ")}`);
+    // Shows as a warning on the workflow run without failing it.
+    if (process.env.GITHUB_ACTIONS) for (const line of incomplete) log(`::warning::Replay skipped, ${line}`);
+  }
   if (failures.length) {
     log(`failed:\n  ${failures.join("\n  ")}`);
     return 1;

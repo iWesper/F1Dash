@@ -8,10 +8,17 @@ name: Bake race replays
 # branch, and a fine-grained token with Contents: write on that repository
 # only, stored here as the DATA_REPO_TOKEN secret.
 
+# Scheduled runs are cheap: a check job compares OpenF1's finished sessions
+# from the last 14 days with the published index, and only when something is
+# missing does the bake job check out the data repository and bake it. A
+# session whose data is late is retried by the next run inside that window.
+
 on:
   schedule:
-    # Daily; a session is picked up once it ended more than an hour ago.
-    - cron: "17 6 * * *"
+    # Mondays, after the weekend's sprint and race, with a Tuesday catch-up
+    # for data that lands late. March to December: there are no races in the
+    # first two months of the year.
+    - cron: "17 6 * 3-12 1,2"
   workflow_dispatch:
     inputs:
       season:
@@ -41,7 +48,40 @@ permissions:
   contents: read
 
 jobs:
+  check:
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      pending: ${{ steps.check.outputs.pending }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            scripts
+            src/replay
+            src/utils
+            src/extra
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Look for finished sessions that aren't published yet
+        id: check
+        env:
+          DATA_REPO: ${{ vars.REPLAY_DATA_REPO || format('{0}/f1dash-data', github.repository_owner) }}
+        run: |
+          owner="${DATA_REPO%%/*}"
+          INDEX_URL="https://${owner,,}.github.io/${DATA_REPO#*/}/v1/index.json"
+          node scripts/replay/bake.mjs --out "$RUNNER_TEMP/check" --recent 14 \
+            --baked-index "$INDEX_URL" --dry-run --pending-file "$RUNNER_TEMP/pending"
+          echo "pending=$(cat "$RUNNER_TEMP/pending")" >> "$GITHUB_OUTPUT"
+
   bake:
+    needs: check
+    # Manual runs skip the check; scheduled runs bake only when it found work.
+    if: always() && (github.event_name == 'workflow_dispatch' || needs.check.outputs.pending != '0')
     runs-on: ubuntu-latest
     timeout-minutes: 330
     steps:
@@ -64,8 +104,10 @@ jobs:
           KIND: ${{ inputs.kind }}
           FORCE: ${{ inputs.force }}
           MAX: ${{ inputs.max }}
+          SCHEDULED: ${{ github.event_name == 'schedule' }}
         run: |
           args=(--out data)
+          [ "$SCHEDULED" = "true" ] && args+=(--recent 14)
           [ -n "$SEASON" ] && args+=(--season "$SEASON")
           [ -n "$ROUND" ] && args+=(--round "$ROUND")
           [ -n "$KIND" ] && [ "$KIND" != "any" ] && args+=(--kind "$KIND")

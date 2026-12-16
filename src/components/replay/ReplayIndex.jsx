@@ -100,7 +100,7 @@ export default function ReplayIndex() {
       ) : seasons.length === 0 ? (
         <section className="panel state-panel">
           <State kind="empty" title="No replays yet">
-            Races are processed once a day, usually within 24 hours of the chequered flag.
+            Races are processed on the Monday after each race weekend.
           </State>
         </section>
       ) : (
